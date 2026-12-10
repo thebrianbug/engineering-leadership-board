@@ -3,7 +3,7 @@
  * new or changed postings. Screening happens in the board, in each reader's browser.
  *
  * Flags:
- *   --companies=N    only the first N companies (seeds first); for trying it out
+ *   --batch=N        besides seeds and companies with open roles, check N more, longest unchecked first (default 500)
  *   --max-extract=N  cap AI calls this run (default 100), the cost brake
  *   --no-extract     fetch and store only
  *
@@ -21,7 +21,7 @@ import type { Company, Posting } from './types.ts';
 
 const { values: opts } = parseArgs({
   options: {
-    companies: { type: 'string' },
+    batch: { type: 'string', default: '500' },
     'max-extract': { type: 'string', default: '100' },
     'no-extract': { type: 'boolean', default: false },
   },
@@ -35,16 +35,23 @@ const positiveInt = (name: string, v: string) => {
   if (!Number.isInteger(n) || n < 0) throw new Error(`--${name} must be a whole number (got ${v})`);
   return n;
 };
-const companyLimit = opts.companies === undefined ? null : positiveInt('companies', opts.companies);
+const batchSize = positiveInt('batch', opts.batch);
 const maxExtract = positiveInt('max-extract', opts['max-extract']);
 
-// 1. Fetch
-const companies = (
-  (await sql`
-    select id, ats, slug, name from companies where active
-    order by (source = 'seed') desc, id`) as Company[]
-).slice(0, companyLimit ?? undefined);
-console.log(`fetching ${companies.length} boards…`);
+// 1. Fetch. Every run checks the seeds and every company with open leadership roles (so changes and closings are
+// caught), plus a batch of the others, longest unchecked first: repeated runs sweep the directory a batch at a time.
+const watched = (await sql`
+  select id, ats, slug, name from companies c
+  where active and (source = 'seed' or exists (select 1 from postings p where p.company_id = c.id and p.closed_on is null))
+  order by (source = 'seed') desc, id`) as Company[];
+const batch = (await sql`
+  select id, ats, slug, name from companies c
+  where active and source <> 'seed' and not exists (select 1 from postings p where p.company_id = c.id and p.closed_on is null)
+  order by last_checked nulls first, id
+  limit ${batchSize}`) as Company[];
+const companies = [...watched, ...batch];
+const [{ unchecked }] = await sql`select count(*)::int as unchecked from companies where active and last_checked is null`;
+console.log(`fetching ${companies.length} boards (${watched.length} watched, a batch of ${batch.length}; ${unchecked} never checked)…`);
 
 const results = await mapLimit(companies, 20, fetchBoard);
 const okIds: number[] = [];
@@ -86,6 +93,7 @@ for (const [i, r] of results.entries()) {
   }
 }
 
+if (companies.length) await sql`update companies set last_checked = current_date where id in ${sql(companies.map((c) => c.id))}`;
 if (okIds.length) await sql`update companies set last_ok = current_date, fail_count = 0 where id in ${sql(okIds)}`;
 if (goneIds.length) {
   await sql`update companies set fail_count = fail_count + 1 where id in ${sql(goneIds)}`;

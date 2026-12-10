@@ -67,7 +67,7 @@ bun run migrate          # creates the tables; safe to re-run
 
 ```sh
 bun run import-directory --seeds-only            # just your seeds (or the examples)
-bun src/run.ts --companies=5 --max-extract=10    # 5 companies, at most 10 postings read by the model
+bun src/run.ts --batch=5 --max-extract=10           # your seeds plus 5 more companies, at most 10 postings read by the model
 ```
 
 The run prints how many boards it fetched, how many leadership postings it kept, and how many the model read. If it says `No model API key`, set `GEMINI_API_KEY` (step 3) and run it again: postings already fetched aren't fetched twice. If it stops with "a problem with the model account or quota", the key is wrong or the day's free quota is used up; the postings are retried next run.
@@ -84,14 +84,14 @@ Pick where you can be hired, your years leading teams, and the levels you want; 
 
 ```sh
 bun run import-directory     # adds the ~9.9k companies of the LastRound AI directory
-bun run daily                # fetch everything; the model reads up to 100 new or changed postings
+bun run daily                # seeds, companies with open roles, and 500 more; the model reads up to 100 new postings
 ```
 
-Run `bun run daily` once a day; each run works further through the backlog, 100 postings at a time. To read more per run, pass `--max-extract=N`.
+Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 100 new or changed postings a run (seeds first, then remote roles, then newest). Pass `--batch=N` or `--max-extract=N` to go faster or slower.
 
 | Flag for `bun src/run.ts` (or `bun run daily --`) | Effect |
 |---|---|
-| `--companies=N` | Only the first N companies (seeds first) |
+| `--batch=N` | Besides seeds and companies with open roles, check N more, longest unchecked first (default 500) |
 | `--max-extract=N` | Cap postings read by the model this run (default 100): the cost brake |
 | `--no-extract` | Fetch and store only, no AI |
 

@@ -8,6 +8,7 @@ create table if not exists companies (
   source text not null,            -- 'lastround' (directory), 'seed' (hand-picked), 'discovery'
   active boolean not null default true,
   last_ok date,                    -- last day the board fetched without error
+  last_checked date,               -- last day a run tried the board; runs check the longest unchecked first
   fail_count int not null default 0,
   unique (ats, slug)
 );
@@ -38,6 +39,7 @@ create table if not exists postings (
 -- Screening moved to the board (2026-12-10): verdicts are no longer stored, and there is no email digest.
 alter table postings add column if not exists verified_quotes jsonb;
 alter table postings add column if not exists offices jsonb;
+alter table companies add column if not exists last_checked date;
 alter table postings drop column if exists verdict;
 alter table postings drop column if exists reasons;
 alter table postings drop column if exists score;

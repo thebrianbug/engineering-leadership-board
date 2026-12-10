@@ -61,7 +61,7 @@ for (const [i, r] of results.entries()) {
   }
   okIds.push(c.id);
   const rows = r.value
-    .filter((p) => isLeadershipTitle(p.title))
+    .filter((p) => isLeadershipTitle(p.title, profile.extraTitleFamilies))
     .map((p) => ({
       id: p.id,
       company_id: p.companyId,

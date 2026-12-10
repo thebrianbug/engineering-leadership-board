@@ -94,7 +94,7 @@ Field guidance:
 - remote.type: judge from the text, not the location tag. A posting tagged remote whose text requires office days is hybrid. Remote with occasional travel is remote_with_travel. countries: where the hire may live, if stated.
 - comp: base salary range if stated, in whole currency units per year.
 - company_stage: early (seed to Series A, or under ~50 people), growth (Series B to D), late (late private), public. unknown if not stated.
-- domain: the industry or field the product serves, in a few words (e.g. "commercial insurance underwriting", "legal research", "developer tools"). null if unclear.
+- domain: the industry or field the product serves, in a few words (e.g. "developer tools", "online retail", "freight logistics"). null if unclear.
 - ai_product: true when the product itself is built on AI or machine learning (not when AI is only used internally or mentioned in passing).
 - employment_type: full_time unless the posting says contract, fractional, interim, or part-time.
 - travel_percent.max: the most travel stated, as a percent (e.g. "up to 25% travel" is 25). null if not stated.
@@ -102,7 +102,7 @@ Field guidance:
 - org_size.bucket: the size of what the role leads, from the number or from how the posting describes the reporting structure. team = one team of up to ~15, leading engineers directly; multi_team = several teams (~16-50), often through tech leads or a few managers; org = ~51-150, managers of managers; large_org = 150+, or directors reporting in. unknown when the posting gives neither a number nor a structure.
 - specialist_background: a deep specialist background the role requires beyond leading software teams (e.g. ML research, embedded systems, low-latency trading, deep performance engineering, mobile native, compilers, distributed databases). area null when none.
 - role_focus: what the job is mostly about. agile_ceremony = running Scrum/SAFe ceremonies, sprint planning, agile coaching; flow_and_throughput = cycle time, bottlenecks, flow metrics; developer_productivity = how engineers work, tooling, internal platforms, developer experience; technical_architecture = hands-on architecture is the main job; people_and_delivery = leading teams that ship product.
-- languages_plus: spoken languages listed as required or a plus (e.g. Spanish), with the quote.`;
+- languages_plus: spoken languages listed as required or a plus (e.g. German), with the quote.`;
 
 let client: Anthropic | undefined;
 

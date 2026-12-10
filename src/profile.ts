@@ -2,6 +2,9 @@
  * A reader's screen, as data. Each reader keeps their own in config/profile.json (gitignored);
  * config/profile.example.json shows the shape and is used when no personal profile exists.
  * In GitHub Actions, the PROFILE_JSON secret is written to config/profile.json before the run.
+ *
+ * Scope: the board covers remote roles. Postings the job board marks on-site or hybrid are skipped before
+ * extraction, and a posting whose text requires office days fails.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
@@ -29,7 +32,6 @@ export const ProfileSchema = z
     leadershipYears: z.number(),
     totalYears: z.number(),
     managesManagers: z.boolean(),
-    remoteOnly: z.boolean(),
     /** Countries and regions you can be hired in, as postings write them (e.g. "US", "North America"). "Anywhere" always counts. */
     countries: z.array(z.string()).min(1),
     /** Stacks shipped in production; a role whose main deliverable centers on anything else fails. */
@@ -54,10 +56,17 @@ export const ProfileSchema = z
     nicheAiOnly: z.boolean(),
     /** Sorting only: spoken languages; a posting asking for one ranks higher. */
     languages: z.array(z.string()),
+    /** Currency of targetComp and minComp (e.g. USD). Pay posted in another currency is shown but not compared. */
+    currency: z.string().length(3),
     /** Sorting only: posted max pay at or above this ranks higher. */
     targetComp: z.number(),
     /** A posted max below this is a stretch. Null = pay only affects ranking. */
     minComp: z.number().nullable(),
+    /**
+     * Extra title phrases the free title prefilter should keep, for role families that don't read as leadership
+     * titles (e.g. "Reliability Manager"). Matched as whole words; individual-contributor engineer titles never match.
+     */
+    extraTitleFamilies: z.array(z.string()),
   })
   .strict();
 export type Profile = z.infer<typeof ProfileSchema>;

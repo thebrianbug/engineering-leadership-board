@@ -1,5 +1,6 @@
 import { quoteVerified, type Extraction } from './extract.ts';
 import { ORG_SIZES, orgSizeFromCount, type OrgSize, type Profile } from './profile.ts';
+import { wordMatch } from './text.ts';
 import type { Posting } from './types.ts';
 
 export type Outcome = 'pass' | 'stretch' | 'fail';
@@ -29,11 +30,6 @@ const LEADERSHIP_STRETCH_MARGIN = 3.5;
 
 /** Posting countries that mean "hire from anywhere". */
 const ANYWHERE = ['anywhere', 'worldwide', 'global'];
-
-function wordMatch(haystack: string, word: string): boolean {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^a-z0-9#.])${escaped}($|[^a-z0-9#])`, 'i').test(haystack);
-}
 
 export function screen(e: Extraction, p: Posting, profile: Profile, now = new Date()): Screen {
   const reasons: Reason[] = [];
@@ -88,19 +84,18 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
     }
   }
 
-  if (profile.remoteOnly) {
-    const r = e.remote;
-    if (r.type === 'hybrid' || r.type === 'onsite') {
-      add('remote', 'fail', r.type === 'hybrid' ? 'Hybrid' : 'On-site', r.quote);
-    } else if (r.type === 'unclear') {
-      add('remote', 'stretch', 'Remote status unclear', r.quote);
-    } else {
-      add('remote', 'pass', r.type === 'fully_remote' ? 'Fully remote' : 'Remote with travel', r.quote);
-    }
-    const hireable = [...profile.countries, ...ANYWHERE];
-    if (r.countries.length > 0 && !r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
-      add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
-    }
+  // The board covers remote roles only (see src/profile.ts).
+  const r = e.remote;
+  if (r.type === 'hybrid' || r.type === 'onsite') {
+    add('remote', 'fail', r.type === 'hybrid' ? 'Hybrid' : 'On-site', r.quote);
+  } else if (r.type === 'unclear') {
+    add('remote', 'stretch', 'Remote status unclear', r.quote);
+  } else {
+    add('remote', 'pass', r.type === 'fully_remote' ? 'Fully remote' : 'Remote with travel', r.quote);
+  }
+  const hireable = [...profile.countries, ...ANYWHERE];
+  if (r.countries.length > 0 && !r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
+    add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
   }
 
   const executive = e.level === 'head' || e.level === 'vp' || e.level === 'svp' || e.level === 'cto';
@@ -153,8 +148,11 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
     add('role focus', 'fail', `Focus: ${e.role_focus.replace(/_/g, ' ')}`, e.focus_quote);
   }
 
-  if (profile.minComp !== null && e.comp.max !== null && e.comp.max < profile.minComp) {
-    add('pay', 'stretch', `Posted max ${e.comp.max.toLocaleString()} ${e.comp.currency ?? ''}`.trim(), e.comp.quote);
+  // Pay is compared only in the profile's currency; an unstated currency is assumed to match.
+  const max = e.comp.max;
+  const sameCurrency = e.comp.currency === null || e.comp.currency.toUpperCase() === profile.currency.toUpperCase();
+  if (profile.minComp !== null && max !== null && sameCurrency && max < profile.minComp) {
+    add('pay', 'stretch', `Posted max ${max.toLocaleString()} ${e.comp.currency ?? ''}`.trim(), e.comp.quote);
   }
 
   const verdict: Outcome = reasons.some((r) => r.outcome === 'fail')
@@ -170,7 +168,7 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
     const note = `${e.ai_product ? 'AI for ' : ''}${e.domain}`;
     reasons.push({ rule: 'niche', outcome: 'pass', note, quote: e.domain_quote, verified: quoteVerified(e.domain_quote, p) });
   }
-  if (e.comp.max !== null && e.comp.max >= profile.targetComp) score += 0.5;
+  if (max !== null && sameCurrency && max >= profile.targetComp) score += 0.5;
   const language = e.languages_plus.find((l) => profile.languages.some((k) => wordMatch(l.language, k)));
   if (language) {
     score += 0.5;

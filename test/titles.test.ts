@@ -4,7 +4,7 @@ import { isLeadershipTitle, obviouslyNotRemote } from '../src/titles.ts';
 describe('isLeadershipTitle', () => {
   // Real titles from the 2026-12-09 sample of 300 boards
   test.each([
-    'Director of Engineering - Underwriting Platform',
+    'Director of Engineering - Payments Platform',
     'Director of Engineering, Database Excellence',
     'Senior Director of Engineering - Women\'s Health',
     'VP of Engineering',
@@ -16,12 +16,19 @@ describe('isLeadershipTitle', () => {
     // Role families that don't read as classic leadership titles
     'Director, Developer Productivity',
     'Senior Manager, Developer Experience',
-    'Flow Engineer',
-    'Director of Agile',
-    'Head of AI Enablement Engineering',
+    'Director, Engineering Effectiveness',
+    'Head of Developer Platform Engineering',
     // From the fixture capture, 2026-12-09: "Design Systems" is an engineering team, not product design
     'Manager, Software Engineering - AI Design Systems',
   ])('keeps %p', (title) => expect(isLeadershipTitle(title)).toBe(true));
+
+  test("a reader's extra title families are kept, but never individual-contributor engineer titles", () => {
+    const extras = ['Reliability Manager', 'Head of Quality'];
+    expect(isLeadershipTitle('Reliability Manager')).toBe(false);
+    expect(isLeadershipTitle('Reliability Manager', extras)).toBe(true);
+    expect(isLeadershipTitle('Head of Quality', extras)).toBe(true);
+    expect(isLeadershipTitle('Senior Software Engineer, Reliability Tooling', ['Reliability Tooling'])).toBe(false);
+  });
 
   test.each([
     'Director, HR Business Partner - Technology',

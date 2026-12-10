@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { Extraction } from '../src/extract.ts';
-import { EXAMPLE_PROFILE_PATH, orgSizeFromCount, readProfile } from '../src/profile.ts';
+import { orgSizeFromCount } from '../src/profile.ts';
 import { screen } from '../src/screen.ts';
 import type { Posting } from '../src/types.ts';
-
-const reader = readProfile(EXAMPLE_PROFILE_PATH);
+import { reader } from './reader.ts';
 
 /**
  * Hand-written fixtures modeled on real postings judged by hand on 2026-12-09, screened with the example profile.
@@ -57,18 +56,18 @@ const base: Extraction = {
 const ex = (over: Partial<Extraction>): Extraction => ({ ...base, ...over });
 
 describe('screen', () => {
-  test('remote Director, AI for underwriting, passes', () => {
+  test('remote Director, AI for freight logistics, passes', () => {
     const p = posting(
-      'This role is open to candidates in the US or Canada.\nYou have 4+ years managing engineering teams.\nWe build AI systems for insurance underwriting.',
-      { companyName: 'Underwriting AI Co', location: 'US or Canada' },
+      'This role is open to candidates in the US or Canada.\nYou have 4+ years managing engineering teams.\nWe build AI systems for freight logistics.',
+      { companyName: 'Logistics AI Co', location: 'US or Canada' },
     );
     const s = screen(
       ex({
         leadership_years: { min: 4, requirement: 'required', quote: 'You have 4+ years managing engineering teams.' },
         remote: { type: 'fully_remote', countries: ['US', 'Canada'], quote: 'This role is open to candidates in the US or Canada.' },
-        domain: 'insurance underwriting',
+        domain: 'freight logistics',
         ai_product: true,
-        domain_quote: 'We build AI systems for insurance underwriting.',
+        domain_quote: 'We build AI systems for freight logistics.',
       }),
       p,
       reader,
@@ -119,13 +118,13 @@ describe('screen', () => {
   });
 
   test('VP at a public company with 10+ years leading fails', () => {
-    const p = posting('10+ years of engineering leadership experience.\nNasdaq-listed medical device company.');
+    const p = posting('10+ years of engineering leadership experience.\nWe are a publicly traded company.');
     const s = screen(
       ex({
         level: 'vp',
         leadership_years: { min: 10, requirement: 'required', quote: '10+ years of engineering leadership experience.' },
         company_stage: 'public',
-        stage_quote: 'Nasdaq-listed medical device company.',
+        stage_quote: 'We are a publicly traded company.',
       }),
       p,
       reader,
@@ -212,27 +211,27 @@ describe('screen', () => {
     expect(orgSizeFromCount(151)).toBe('large_org');
   });
 
-  test('required ML research background fails; AI applications does not', () => {
-    const p = posting('PhD and publications in machine learning research required.\nExperience building LLM applications required.');
+  test('required ML research background fails; data infrastructure does not', () => {
+    const p = posting('PhD and publications in machine learning research required.\nExperience building data infrastructure required.');
     expect(
       screen(ex({ specialist_background: { area: 'ML research', requirement: 'required', quote: 'PhD and publications in machine learning research required.' } }), p, reader).verdict,
     ).toBe('fail');
     expect(
-      screen(ex({ specialist_background: { area: 'LLM applications', requirement: 'required', quote: 'Experience building LLM applications required.' } }), p, reader).verdict,
+      screen(ex({ specialist_background: { area: 'data infrastructure', requirement: 'required', quote: 'Experience building data infrastructure required.' } }), p, reader).verdict,
     ).toBe('pass');
   });
 
-  test('Scrum ceremony role fails; flow role passes', () => {
+  test('a rejected role focus fails; others pass', () => {
     const p = posting('You will facilitate sprint planning and SAFe PI planning.\nYou will improve cycle time and remove bottlenecks.');
-    expect(screen(ex({ role_focus: 'agile_ceremony', focus_quote: 'You will facilitate sprint planning and SAFe PI planning.' }), p, reader).verdict).toBe('fail');
+    expect(screen(ex({ role_focus: 'agile_ceremony', focus_quote: 'You will facilitate sprint planning and SAFe PI planning.' }), p, { ...reader, rejectedFocus: ['agile_ceremony'] }).verdict).toBe('fail');
     expect(screen(ex({ role_focus: 'flow_and_throughput', focus_quote: 'You will improve cycle time and remove bottlenecks.' }), p, reader).verdict).toBe('pass');
   });
 
-  test('Spanish as a plus raises the score', () => {
-    const p = posting('Spanish is a plus.');
+  test('A profile language wanted raises the score', () => {
+    const p = posting('German is a plus.');
     const plain = screen(ex({}), p, reader).score;
-    const withSpanish = screen(ex({ languages_plus: [{ language: 'Spanish', quote: 'Spanish is a plus.' }] }), p, reader).score;
-    expect(withSpanish).toBeGreaterThan(plain);
+    const withLanguage = screen(ex({ languages_plus: [{ language: 'German', quote: 'German is a plus.' }] }), p, reader).score;
+    expect(withLanguage).toBeGreaterThan(plain);
   });
 
   test('a posting older than 60 days ranks lower and is labeled', () => {
@@ -297,11 +296,22 @@ describe('screen follows the reader profile', () => {
   });
 
   test('a niche ranks higher; with nicheAiOnly, only when the product is AI', () => {
-    const p = posting('We build software for insurance carriers.');
+    const p = posting('We build software for freight carriers.');
     const plain = screen(ex({}), p, reader).score;
-    const nonAi = ex({ domain: 'insurance software', ai_product: false, domain_quote: 'We build software for insurance carriers.' });
-    expect(screen(nonAi, p, reader).score).toBe(plain);
-    expect(screen(nonAi, p, { ...reader, nicheAiOnly: false }).score).toBeGreaterThan(plain);
-    expect(screen({ ...nonAi, ai_product: true }, p, reader).score).toBeGreaterThan(plain);
+    const nonAi = ex({ domain: 'freight logistics', ai_product: false, domain_quote: 'We build software for freight carriers.' });
+    expect(screen(nonAi, p, reader).score).toBeGreaterThan(plain);
+    expect(screen(nonAi, p, { ...reader, nicheAiOnly: true }).score).toBe(plain);
+    expect(screen({ ...nonAi, ai_product: true }, p, { ...reader, nicheAiOnly: true }).score).toBeGreaterThan(plain);
+  });
+
+  test('pay is compared only in the profile currency', () => {
+    const p = posting('€90,000 - €110,000\n$140,000 - $160,000');
+    const eur = ex({ comp: { min: 90000, max: 110000, currency: 'EUR', quote: '€90,000 - €110,000' } });
+    const usd = ex({ comp: { min: 140000, max: 160000, currency: 'USD', quote: '$140,000 - $160,000' } });
+    const floor = { ...reader, minComp: 150000 };
+    expect(screen(eur, p, floor).verdict).toBe('pass'); // not compared: different currency
+    expect(screen(usd, p, { ...floor, minComp: 170000 }).verdict).toBe('stretch');
+    expect(screen(eur, p, { ...reader, targetComp: 100000 }).score).toBe(screen(ex({}), p, reader).score);
+    expect(screen(usd, p, { ...reader, targetComp: 150000 }).score).toBeGreaterThan(screen(ex({}), p, reader).score);
   });
 });

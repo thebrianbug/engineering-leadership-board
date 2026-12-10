@@ -1,10 +1,12 @@
 # Engineering Leadership Board
 
-Open engineering leadership roles (Engineering Manager, Director, Head of, VP), screened against what actually decides fit, not just the title.
+Open remote engineering leadership roles (Engineering Manager, Director, Head of, VP), screened against what actually decides fit, not just the title.
 
 Most leadership postings say more than their titles. "VP of Engineering" can mean a lithium plant. "Remote" can mean four days a week in New York. "10+ years" can mean in software or in management, and a keyword filter can't tell which. This board reads each posting with Claude, pulls out the facts that decide fit, shows the exact sentence each fact came from, and checks in code that the sentence is really there. Then it screens each role against your profile and reports **pass**, **stretch**, or **fail**, with the reasons.
 
 Inspired by [SoundHerald's VP Talent Board](https://jobs.soundherald.com/), built for engineering leaders.
+
+**Scope:** remote roles only, in companies whose jobs are on Greenhouse, Ashby, or Lever. On-site and hybrid roles are skipped, not screened.
 
 **Status:** single-reader version, scaffolded 2026-12-09. Fetching, title prefilter, screen, and digest are tested on live boards; the AI extraction is written but hasn't had its first real run. One daily email, no web UI. Plan and decisions: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -44,7 +46,7 @@ companies ─► fetch boards ─► title prefilter ─► store + diff ─► 
 
 1. **Companies.** Your `config/seeds.json`, checked first, plus the [LastRound AI ATS company directory](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data): ~9.9k companies with their Greenhouse, Ashby, or Lever board IDs.
 2. **Fetch** (`src/sources.ts`). Each vendor's public job board API, about 20 boards at a time. No keys, no scraping.
-3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness; drops HR, product, sales, hardware. Roles the job board marks on-site or hybrid are skipped before the AI step.
+3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness and any you add in `extraTitleFamilies`; drops HR, product, design, sales, hardware. Roles the job board marks on-site or hybrid are skipped before the AI step.
 4. **Store and diff** (`db/schema.sql`). Posting text is hashed; only new or changed postings go to Claude. Postings gone from a board that fetched fine are marked closed.
 5. **Extract** (`src/extract.ts`). Claude returns the facts that decide fit, each with a word-for-word quote: function, level, years leading vs. total, managing managers, required certifications, whether the job centers on one stack, real remote status and countries, pay, company stage, product domain, employment type, travel, org size, specialist background, role focus, languages. It records only what the posting says, so one extraction serves any reader.
 6. **Verify.** A quote counts only if it's in the posting (ignoring whitespace and curly punctuation). A fail resting on an unverified quote drops to "stretch, check by hand."
@@ -60,13 +62,13 @@ companies ─► fetch boards ─► title prefilter ─► store + diff ─► 
 | Years leading asked for: up to your years + 1.5 passes, + 3.5 stretches, more fails if required | `leadershipYears` |
 | Total years more than yours + 2 (stretch) | `totalYears` |
 | Managing managers required | `managesManagers` |
-| Hybrid or on-site; hiring limited to other countries | `remoteOnly`, `countries` |
+| Hiring limited to countries you can't be hired in | `countries` |
 | Main deliverable on a stack you haven't shipped; a required specialty you don't have | `knownStack`, `knownSpecialties` |
 | Level, and Head / VP / CTO by company stage | `rejectedLevels`, `executiveStages` |
 | Travel; role focus (e.g. Scrum ceremony roles) | `maxTravelPercent`, `rejectedFocus` |
 | Optional: contract roles, org size, pay floor (labels or ranking only until set) | `fullTimeOnly`, `orgSizeMax`, `minComp` |
 
-Ranking only, never a filter: product domain in your `niches` (optionally AI products only, `nicheAiOnly`), posted pay at or above `targetComp`, a spoken language in `languages` wanted, and freshness (older than 60 days ranks lower). Any required certification and non-software roles always fail.
+Always: hybrid and on-site roles, required certifications, and non-software roles fail. Ranking only, never a filter: product domain in your `niches` (optionally AI products only, `nicheAiOnly`), posted pay at or above `targetComp`, a spoken language in `languages` wanted, and freshness (older than 60 days ranks lower). Pay is compared only when posted in your `currency`. `extraTitleFamilies` adds title phrases for the prefilter to keep.
 
 ## Configuration
 
@@ -82,7 +84,7 @@ bun run check               # typecheck
 bun run capture-fixtures    # refresh the saved vendor responses, then: bun test --update-snapshots
 ```
 
-Parsers run against real Greenhouse, Ashby, Lever, and directory responses saved in [`test/fixtures/`](test/fixtures/README.md), with the parsed output snapshotted, so a parser problem can be reproduced and fixed offline. Screen tests are modeled on real postings judged by hand and screen with the example profile. When a live run gets a title or verdict wrong, that case goes into `test/` before the fix. `test/repo.test.ts` also checks the docs' style and, where `config/private-terms.txt` or `config/seeds.json` exists, that no tracked file contains those private terms.
+Parsers run against real Greenhouse, Ashby, Lever, and directory responses saved in [`test/fixtures/`](test/fixtures/README.md), with the parsed output snapshotted, so a parser problem can be reproduced and fixed offline. Screen tests are modeled on real postings judged by hand and screen with a neutral test profile (`test/reader.ts`). When a live run gets a title or verdict wrong, that case goes into `test/` before the fix. `test/repo.test.ts` also checks the docs' style and, where `config/private-terms.txt` or `config/seeds.json` exists, that no tracked file contains those private terms.
 
 ## Data and credits
 

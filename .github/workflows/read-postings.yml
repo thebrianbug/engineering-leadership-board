@@ -1,12 +1,15 @@
-name: read postings
-# The model reads waiting postings a few at a time: 10 calls start at once (under the Gemini free tier's 15 a minute)
-# and the job exits, so it never sits waiting on the rate limit. The schedule does the spacing: every 30 minutes is
-# 48 runs and at most 480 calls a day, under the free tier's 500. With nothing waiting, a run exits in about a minute.
+name: Read postings
+# The model reads waiting postings a few at a time: 10 calls, four in flight, all started within seconds (under the
+# Gemini free tier's 15 a minute), then the job exits, so it never sits waiting on the rate limit. The schedule does
+# the spacing: every 30 minutes is 48 runs and at most 480 calls a day, under the free tier's 500. With nothing
+# waiting, a run exits in about a minute.
 on:
   # Schedule off until the database and secrets are set up (README, "Running it in GitHub Actions"). To turn it on:
   # schedule:
-  #   - cron: '7,37 * * * *' # every 30 minutes, off the hour when GitHub's scheduler is busiest
+  #   - cron: '7,37 * * * *' # every 30 minutes, off the hour, when GitHub's scheduler is busiest
   workflow_dispatch: {}
+permissions:
+  contents: read
 concurrency:
   group: pipeline # never alongside fetch-boards.yml
   cancel-in-progress: false
@@ -17,8 +20,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun src/run.ts --no-fetch --max-extract=10 --max-minutes=5
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Read postings
+        run: bun src/run.ts --no-fetch --max-extract=10 --max-minutes=5
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

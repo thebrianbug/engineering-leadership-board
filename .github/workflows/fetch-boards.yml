@@ -1,11 +1,13 @@
-name: fetch boards
+name: Fetch boards
 # Fetches the job boards once a day and stores new or changed postings. The model reads them in read-postings.yml,
 # a few at a time, so this job never waits on rate limits.
 on:
   # Schedule off until the database and secrets are set up (README, "Running it in GitHub Actions"). To turn it on:
   # schedule:
-  #   - cron: '0 12 * * *' # 12:00 UTC, early morning US time
+  #   - cron: '17 12 * * *' # 12:17 UTC, early morning US time; off the hour, when GitHub's scheduler is busiest
   workflow_dispatch: {}
+permissions:
+  contents: read
 concurrency:
   group: pipeline # never alongside read-postings.yml: both write the same rows
   cancel-in-progress: false
@@ -16,12 +18,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun test
-      - run: bun run migrate # idempotent: creates or updates the tables
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Test
+        run: bun test
+      - name: Apply the schema
+        run: bun run migrate # idempotent: creates or updates the tables
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      - run: bun src/run.ts --no-extract
+      - name: Fetch boards
+        run: bun src/run.ts --no-extract
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           # Optional repository variable: extra title phrases for the prefilter, comma-separated.

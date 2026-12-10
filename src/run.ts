@@ -8,9 +8,10 @@
  *   --max-minutes=N  stop starting new model calls N minutes after the run began (default 20, inside the CI job's
  *                    timeout); the rest wait for the next run
  *   --no-extract     fetch and store only
+ *   --no-fetch       read waiting postings only (the frequent CI job; see .github/workflows/read.yml)
  *
- * EXTRACT_RPM (optional, default 12) paces model calls to that many a minute, under the free tier's 15. Raise it on a
- * paid tier.
+ * EXTRACT_RPM (optional, default 14) allows that many model call starts in any 60 seconds, under the free tier's 15:
+ * a small batch starts at once, a long run waits only when the window is full. Raise it on a paid tier.
  * EXTRA_TITLE_FAMILIES (comma-separated, optional) adds title phrases for the prefilter to keep.
  * PRIORITY_COUNTRIES (comma-separated codes or names, optional, e.g. "US,Canada") has the model read roles in those
  * countries first. Order only: roles elsewhere are still read, later.
@@ -33,6 +34,7 @@ const { values: opts } = parseArgs({
     'max-extract': { type: 'string', default: '450' },
     'max-minutes': { type: 'string', default: '20' },
     'no-extract': { type: 'boolean', default: false },
+    'no-fetch': { type: 'boolean', default: false },
   },
 });
 const extraTitleFamilies = (process.env.EXTRA_TITLE_FAMILIES ?? '')
@@ -63,25 +65,29 @@ const positiveInt = (name: string, v: string) => {
 const batchSize = positiveInt('batch', opts.batch);
 const maxExtract = positiveInt('max-extract', opts['max-extract']);
 const deadline = startedAt + positiveInt('max-minutes', opts['max-minutes']) * 60_000;
-const extractRpm = Number(process.env.EXTRACT_RPM || 12);
+const extractRpm = Number(process.env.EXTRACT_RPM || 14);
 if (!(extractRpm > 0)) throw new Error(`EXTRACT_RPM must be a positive number (got ${process.env.EXTRACT_RPM})`);
 
 // 1. Fetch. Every run checks the seeds and every company with open leadership roles (so changes and closings are
 // caught), plus a batch of the others, longest unchecked first: repeated runs sweep the directory a batch at a time.
-const watched = (await sql`
+// --no-fetch skips this step (an empty list), for the frequent reading runs.
+const noFetch = opts['no-fetch'];
+const watched = noFetch ? [] : (await sql`
   select id, ats, slug, name from companies c
   where active and (source = 'seed' or exists (
     select 1 from postings p where p.company_id = c.id and p.closed_on is null and p.skipped_reason is null))
   order by (source = 'seed') desc, id`) as Company[];
-const batch = (await sql`
+const batch = noFetch ? [] : (await sql`
   select id, ats, slug, name from companies c
   where active and source <> 'seed' and not exists (
     select 1 from postings p where p.company_id = c.id and p.closed_on is null and p.skipped_reason is null)
   order by last_checked nulls first, id
   limit ${batchSize}`) as Company[];
 const companies = [...watched, ...batch];
-const [{ unchecked }] = await sql`select count(*)::int as unchecked from companies where active and last_checked is null`;
-console.log(`fetching ${companies.length} boards (${watched.length} watched, a batch of ${batch.length}; ${unchecked} never checked)…`);
+if (!noFetch) {
+  const [{ unchecked }] = await sql`select count(*)::int as unchecked from companies where active and last_checked is null`;
+  console.log(`fetching ${companies.length} boards (${watched.length} watched, a batch of ${batch.length}; ${unchecked} never checked)…`);
+}
 
 const results = await mapLimit(companies, 20, fetchBoard);
 const okIds: number[] = [];
@@ -143,11 +149,13 @@ if (goneIds.length) {
 }
 
 // 2. Close postings missing from a board that fetched fine today
-const closed = await sql`
-  update postings set closed_on = current_date
-  where closed_on is null and last_seen < current_date
-    and company_id in (select id from companies where last_ok = current_date)`;
-console.log(`boards ok ${okIds.length}, gone ${goneIds.length}, errors ${errors}; leadership postings seen ${kept}; closed ${closed.count}`);
+if (!noFetch) {
+  const closed = await sql`
+    update postings set closed_on = current_date
+    where closed_on is null and last_seen < current_date
+      and company_id in (select id from companies where last_ok = current_date)`;
+  console.log(`boards ok ${okIds.length}, gone ${goneIds.length}, errors ${errors}; leadership postings seen ${kept}; closed ${closed.count}`);
+}
 
 // 3. Extract new or changed postings (the only step that costs money)
 type Row = {
@@ -236,10 +244,10 @@ if (!opts['no-extract'] && hasKey) {
   let failed = 0;
   let outOfTime = 0;
   let accountError: unknown = null;
-  // Paced to EXTRACT_RPM by start time, two in flight so a slow response overlaps the gap: as fast as the limit
-  // allows, no idle beyond it. The SDK still backs off and retries a stray 429.
+  // At most EXTRACT_RPM starts in any 60 seconds, four in flight: a small batch runs at once, a long run waits only
+  // when the window is full. The SDK still backs off and retries a stray 429.
   const pace = pacer(extractRpm);
-  await mapLimit(pending, 2, async (r) => {
+  await mapLimit(pending, 4, async (r) => {
     if (accountError) return; // every other posting would fail the same way
     // Checked before and after the wait: once time is up, the rest are skipped at once rather than each waiting a slot.
     if (Date.now() > deadline) return void outOfTime++;

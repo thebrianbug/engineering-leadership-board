@@ -59,3 +59,8 @@ alter table postings drop column if exists emailed_on;
 create index if not exists postings_open on postings (closed_on) where closed_on is null;
 create index if not exists postings_to_extract on postings (company_id)
   where closed_on is null and skipped_reason is null and extraction_hash is distinct from text_hash;
+
+-- Supabase serves tables in the public schema through its Data API. Row level security with no policies shuts that
+-- door; the pipeline and the board connect as the table owner, which RLS doesn't apply to. Harmless elsewhere.
+alter table companies enable row level security;
+alter table postings enable row level security;

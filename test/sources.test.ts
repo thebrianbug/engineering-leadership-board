@@ -67,17 +67,16 @@ describe('LastRound directory', () => {
   });
 });
 
-test('pacer spaces call starts evenly, and overlapping work does not add waiting', async () => {
-  const pace = pacer(600); // one start every 100 ms
+test('pacer lets a batch under the limit start at once, and makes the rest wait for the window', async () => {
+  const pace = pacer(3, 200); // at most 3 starts in any 200 ms
   const starts: number[] = [];
   const t0 = Date.now();
-  // Two workers, each "request" taking 150 ms: starts stay ~100 ms apart, as the limit allows.
-  await mapLimit([1, 2, 3, 4], 2, async () => {
+  await mapLimit([1, 2, 3, 4, 5], 5, async () => {
     await pace();
     starts.push(Date.now() - t0);
-    await Bun.sleep(150);
   });
-  const gaps = starts.slice(1).map((s, i) => s - starts[i]);
-  for (const g of gaps) expect(g).toBeGreaterThanOrEqual(95);
-  expect(starts[3]).toBeLessThan(400); // 4 starts at 0, 100, 200, 300 ms: no extra idle
+  starts.sort((a, b) => a - b);
+  expect(starts.slice(0, 3).every((s) => s < 30)).toBe(true); // no waiting for the first 3
+  expect(starts[3]).toBeGreaterThanOrEqual(195); // the 4th waits for the window
+  expect(starts[4]).toBeLessThan(260); // and the 5th goes with it: no idle beyond the limit
 });

@@ -167,16 +167,20 @@ export async function mapLimit<T, R>(
 }
 
 /**
- * Spaces calls `60 / perMinute` seconds apart by when they start, not by sleeping after each: with two in flight,
- * a slow response overlaps the gap, so a run goes as fast as the rate limit allows and no faster.
+ * Allows at most `perMinute` call starts in any 60 seconds (a rolling window, like the provider's limit). A small
+ * batch starts at once with no waiting; a long run waits only when the window is full.
  */
-export function pacer(perMinute: number): () => Promise<void> {
-  const gap = 60_000 / perMinute;
-  let nextStart = 0;
+export function pacer(perMinute: number, windowMs = 60_000): () => Promise<void> {
+  const starts: number[] = [];
   return async () => {
-    const now = Date.now();
-    const start = Math.max(now, nextStart);
-    nextStart = start + gap;
-    if (start > now) await Bun.sleep(start - now);
+    for (;;) {
+      const now = Date.now();
+      while (starts.length && starts[0] <= now - windowMs) starts.shift();
+      if (starts.length < perMinute) {
+        starts.push(now);
+        return;
+      }
+      await Bun.sleep(starts[0] + windowMs - now);
+    }
   };
 }

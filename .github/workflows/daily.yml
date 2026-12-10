@@ -1,9 +1,14 @@
 name: daily
+# Fetches the job boards once a day and stores new or changed postings. The model reads them in read.yml, a few at a
+# time, so this job never waits on rate limits.
 on:
-  # Schedule off until the database and the model API key are set up. To turn it on:
+  # Schedule off until the database and secrets are set up (README, "Running it in GitHub Actions"). To turn it on:
   # schedule:
   #   - cron: '0 12 * * *' # 12:00 UTC, early morning US time
   workflow_dispatch: {}
+concurrency:
+  group: pipeline # never alongside read.yml: both write the same rows
+  cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -13,10 +18,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun test
-      - run: bun src/run.ts
+      - run: bun run migrate # idempotent: creates or updates the tables
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: bun src/run.ts --no-extract
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           # Optional repository variable: extra title phrases for the prefilter, comma-separated.
           EXTRA_TITLE_FAMILIES: ${{ vars.EXTRA_TITLE_FAMILIES }}
           # Optional repository variable: countries whose roles the model reads first, e.g. US,Canada.

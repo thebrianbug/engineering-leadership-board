@@ -87,7 +87,7 @@ bun run import-directory     # adds the ~9.9k companies of the LastRound AI dire
 bun run daily                # seeds, companies with open roles, and 500 more; the model reads up to 450 new postings
 ```
 
-Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 450 new or changed postings a run, 12 a minute (`EXTRACT_RPM`), for at most 20 minutes from the start of the run (`--max-minutes`); whatever is left waits for the next run. On the free tier that is about 240 a run; on your own machine, `--max-minutes=40` reads the full 450. Order: seeds first, then roles whose title and job board department look like engineering, then roles in your `PRIORITY_COUNTRIES`, then roles whose same-titled sibling elsewhere hasn't been read, then remote roles, then companies with the most engineering jobs open, then newest. Order only: every posting is read eventually. Pass `--batch=N` or `--max-extract=N` to go faster or slower.
+Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 450 new or changed postings a run, at most 14 call starts in any minute (`EXTRACT_RPM`), for at most 20 minutes from the start of the run (`--max-minutes`); whatever is left waits for the next run. On the free tier that is about 260 a run; `--max-minutes=40` reads the full 450. In GitHub Actions the reading is split into small runs instead (see [Running it in GitHub Actions](#running-it-in-github-actions)). Order: seeds first, then roles whose title and job board department look like engineering, then roles in your `PRIORITY_COUNTRIES`, then roles whose same-titled sibling elsewhere hasn't been read, then remote roles, then companies with the most engineering jobs open, then newest. Order only: every posting is read eventually. Pass `--batch=N` or `--max-extract=N` to go faster or slower.
 
 | Flag for `bun src/run.ts` (or `bun run daily --`) | Effect |
 |---|---|
@@ -106,7 +106,7 @@ Run `bun run daily` once a day. Each run checks your seeds and every company wit
 - **The board says "No roles yet".** No postings have been read by the model yet: run step 5 with `GEMINI_API_KEY` set (step 3).
 - **`connection refused` from the pipeline.** The database isn't running: `docker compose up -d`.
 - **Port 54329 or 5173 is in use.** Change the left-hand port in `compose.yaml` and `DATABASE_URL` together, or stop the other process. Vite also refuses to start a second board for the same project.
-- **Using a hosted Postgres instead** (for example Supabase, as the daily GitHub Actions run does): put its connection string in `DATABASE_URL` and skip step 4's `docker compose`.
+- **Using a hosted Postgres instead** (for example Supabase, which the GitHub Actions runs need): see [Running it in GitHub Actions](#running-it-in-github-actions), and skip step 4's `docker compose`.
 
 ## How it works
 
@@ -162,9 +162,29 @@ Labels, never filters: org size, contract or part-time, a certification or clear
 
 ## Configuration
 
-`.env` (see `.env.example`): `DATABASE_URL`; `GEMINI_API_KEY`; optional `EXTRACT_MODEL` (default `gemini-3.5-flash-lite`), and `EXTRACT_BASE_URL` with `EXTRACT_API_KEY` for another OpenAI-compatible provider; optional `EXTRA_TITLE_FAMILIES`, comma-separated title phrases for the prefilter to keep; optional `PRIORITY_COUNTRIES` (e.g. `US,Canada`), countries whose roles the model reads first, an order and never a filter; optional `EXTRACT_RPM` (default 12), model calls a minute, raised on a paid tier.
+`.env` (see `.env.example`): `DATABASE_URL`; `GEMINI_API_KEY`; optional `EXTRACT_MODEL` (default `gemini-3.5-flash-lite`), and `EXTRACT_BASE_URL` with `EXTRACT_API_KEY` for another OpenAI-compatible provider; optional `EXTRA_TITLE_FAMILIES`, comma-separated title phrases for the prefilter to keep; optional `PRIORITY_COUNTRIES` (e.g. `US,Canada`), countries whose roles the model reads first, an order and never a filter; optional `EXTRACT_RPM` (default 14), model call starts allowed in any 60 seconds, raised on a paid tier.
 
-The daily GitHub Actions run (`.github/workflows/daily.yml`) ships with its schedule off; uncomment it once set up. It needs `DATABASE_URL` and `GEMINI_API_KEY` as repository secrets, and optionally `EXTRA_TITLE_FAMILIES` and `PRIORITY_COUNTRIES` as repository variables. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the board stops updating.
+## Running it in GitHub Actions
+
+Two workflows share the work, and never run at the same time:
+
+| Workflow | When | What |
+|---|---|---|
+| `daily.yml` | Once a day | Applies the schema, fetches the job boards, stores new or changed postings. No model calls |
+| `read.yml` | Every 30 minutes | Starts up to 10 model calls at once (under the free tier's 15 a minute) and exits: no waiting on the rate limit. 48 runs make at most 480 calls a day, under the free tier's 500. With nothing waiting it exits in about a minute |
+
+Both ship with their schedules commented out. Actions can't reach a database on your laptop, so set up a hosted Postgres first. With Supabase (the free plan is enough):
+
+1. **Create a project** at [supabase.com](https://supabase.com). Keep the database password.
+2. **Copy the session pooler connection string:** the project's **Connect** button, then **Session pooler**. Use the pooler, not the direct connection: the direct one is IPv6 only, and GitHub's runners don't have IPv6. Put your password into it.
+3. **Create the tables** from your machine: `DATABASE_URL='<connection string>' bun run migrate`. This is also the connection test. The schema turns on row level security, which closes Supabase's Data API to these tables; the pipeline and the board connect as the owner and aren't affected.
+4. **Load companies:** `DATABASE_URL='<connection string>' bun run import-directory` (your `config/seeds.json` too, if you have one). To keep what your local database has already read instead, copy it over: `docker compose exec -T db pg_dump -U postgres --data-only postgres | docker compose exec -T db psql '<connection string>'` (run it after step 3, into empty tables).
+5. **Point `.env` at it** (`DATABASE_URL=<connection string>`), so local runs and the board use the same data.
+6. **Add the repository secrets and variables** (Settings, Secrets and variables, Actions), or with the GitHub CLI: `gh secret set DATABASE_URL` and `gh secret set GEMINI_API_KEY` (each prompts for the value), and optionally `gh variable set PRIORITY_COUNTRIES --body US`, plus `EXTRA_TITLE_FAMILIES` or `EXTRACT_RPM`.
+7. **Run each once by hand** and read the logs: `gh workflow run daily.yml`, wait for it, then `gh workflow run read.yml`.
+8. **Uncomment the schedules** in both files and push.
+
+On days you want the backlog to move faster, run `bun run daily --max-minutes=40` on your machine: whatever it reads is no longer waiting for the Actions. Actions logs are public on a public repo, so runs log counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable them in the Actions tab if the board stops updating.
 
 ## Tests
 

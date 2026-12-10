@@ -54,7 +54,7 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 
 - A random sample of 300 directory boards scaled up to **~3,800 leadership-ish titles, ~600 remote-ish**, before the AI screen.
 - AI cost on Opus 5.5 ($4 / $20 per M tokens): ~$13 for a first full pass of ~600 postings, ~$0.50 to $1.50 a day after. Haiku 5.5 would be under $1 and pennies. Everything else is free tiers. `--max-extract` is the brake.
-- Gemini free tier, measured 2026-12-10: the per-minute limit (15) was hit, not the daily one (peak 100 of 500). Runs now pace calls to 12 a minute by start time, two in flight, read up to 450 a day, and stop starting calls 20 minutes in (`--max-minutes`) so a CI run never idles toward its timeout. After the new title filter the directory holds roughly 4,000 postings: about a week of free daily runs, or a few long local runs. Pay (Tier 1, $5 prepaid) only to clear that backlog faster, or if new postings outgrow ~450 a day.
+- Gemini free tier, measured 2026-12-10: the per-minute limit (15) was hit, not the daily one (peak 100 of 500). Runs allow at most 14 call starts in any 60 seconds (a rolling window, so a small batch never waits), read up to 450 a run, and stop starting calls 20 minutes in (`--max-minutes`). In Actions the reading is split from the fetching: `read.yml` starts 10 calls at once every 30 minutes and exits (480 a day at most), so no job sits waiting on the limit; the schedule does the spacing. Cron on GitHub rather than a delayed-message service (Upstash QStash): QStash would need a hosted endpoint to call, and GitHub's cron is free on a public repo. After the new title filter the directory holds roughly 4,000 postings: about a week of free daily runs, or a few long local runs. Pay (Tier 1, $5 prepaid) only to clear that backlog faster, or if new postings outgrow ~450 a day.
 - The board sends every open extraction to the browser: roughly 2 KB each, so ~1 MB at 600 roles. Fine for one reader; page or trim it before going public.
 
 ## 5. Next steps
@@ -62,7 +62,8 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 ### Phase 1: single-reader version (in progress)
 
 - [ ] Set filters on the board (`cd web && bun run dev`), then spot-check those 10 verdicts by hand; every disagreement becomes a test case or a prompt fix
-- [ ] Work through the directory (imported 2026-12-10): a batch of 500 companies per run, about 20 runs; spot-check what the first batches turn up.- [ ] Only if daily runs without the laptop are worth it: a hosted Postgres (Supabase), since Actions can't reach the local one; Actions secrets (`DATABASE_URL`, `GEMINI_API_KEY`) and the `EXTRA_TITLE_FAMILIES` variable; one manual run (`gh workflow run daily.yml`), then uncomment the schedule in `.github/workflows/daily.yml`
+- [ ] Work through the directory (imported 2026-12-10): a batch of 500 companies per run, about 20 runs; spot-check what the first batches turn up
+- [ ] Move to Supabase and turn on the Actions: the eight steps in the README's "Running it in GitHub Actions" (project, session pooler string, migrate, load or copy the data, `.env`, secrets and variables, one manual run of each workflow, then uncomment both schedules)
 - [ ] After the spot-check, count how often each rule fires; cut any that never fires or fires wrongly
 - [ ] One week of daily runs, then judge against the done criterion
 

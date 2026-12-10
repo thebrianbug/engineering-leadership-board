@@ -8,7 +8,7 @@
  *   --max-minutes=N  stop starting new model calls N minutes after the run began (default 20, inside the CI job's
  *                    timeout); the rest wait for the next run
  *   --no-extract     fetch and store only
- *   --no-fetch       read waiting postings only (the frequent CI job; see .github/workflows/read.yml)
+ *   --no-fetch       read waiting postings only (the frequent CI job; see .github/workflows/read-postings.yml)
  *
  * EXTRACT_RPM (optional, default 14) allows that many model call starts in any 60 seconds, under the free tier's 15:
  * a small batch starts at once, a long run waits only when the window is full. Raise it on a paid tier.

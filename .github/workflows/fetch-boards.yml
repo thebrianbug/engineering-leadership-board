@@ -1,13 +1,13 @@
-name: daily
-# Fetches the job boards once a day and stores new or changed postings. The model reads them in read.yml, a few at a
-# time, so this job never waits on rate limits.
+name: fetch boards
+# Fetches the job boards once a day and stores new or changed postings. The model reads them in read-postings.yml,
+# a few at a time, so this job never waits on rate limits.
 on:
   # Schedule off until the database and secrets are set up (README, "Running it in GitHub Actions"). To turn it on:
   # schedule:
   #   - cron: '0 12 * * *' # 12:00 UTC, early morning US time
   workflow_dispatch: {}
 concurrency:
-  group: pipeline # never alongside read.yml: both write the same rows
+  group: pipeline # never alongside read-postings.yml: both write the same rows
   cancel-in-progress: false
 jobs:
   run:

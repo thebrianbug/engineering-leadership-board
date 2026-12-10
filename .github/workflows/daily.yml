@@ -19,3 +19,5 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # Optional repository variable: extra title phrases for the prefilter, comma-separated.
           EXTRA_TITLE_FAMILIES: ${{ vars.EXTRA_TITLE_FAMILIES }}
+          # Optional repository variable: countries whose roles the model reads first, e.g. US,Canada.
+          PRIORITY_COUNTRIES: ${{ vars.PRIORITY_COUNTRIES }}

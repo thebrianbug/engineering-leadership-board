@@ -12,7 +12,7 @@ const ENGINEERING =
 
 /** Titles that mention engineering words but aren't engineering leadership. */
 const EXCLUDE =
-  /\b(assistant|corporate development|professional services|sourcing|procurement|gtm|go-to-market|product manag\w*|product design\w*|program manag\w*|project manag\w*|hr|human resources|people|talent|recruit\w*|sales|account|marketing|finance|legal|business partner|customer success|solutions? engineer\w*|sales engineer\w*|field|mechanical|electrical|civil|structural|chemical|manufacturing|supply chain|hardware|construction|facilities|process engineer\w*|quality assurance manager)\b/i;
+  /\b(assistant|corporate development|professional services|sourcing|procurement|gtm|go-to-market|product manag\w*|product design\w*|program manag\w*|project manag\w*|hr|human resources|people|talent|recruit\w*|sales|account|marketing|finance|legal|business partner|customer success|solutions? engineer\w*|sales engineer\w*|field|mechanical|electrical|civil|structural|chemical|manufacturing|supply chain|hardware|construction|facilities|process engineer\w*|quality assurance manager|investment banking|banking|m&a|advisory|freelance|ai trainer|intern|internship|product (director|lead)|business development|data protection|dpo|privacy officer|partnerships?|member of technical staff)\b/i;
 
 /**
  * Engineering leadership role families that don't read as classic leadership titles. A reader adds their own
@@ -27,6 +27,8 @@ const IC_ENGINEER =
 
 export function isLeadershipTitle(title: string, extraFamilies: string[] = []): boolean {
   if (EXCLUDE.test(title)) return false;
+  // Data science leadership is out of scope, data and ML engineering leadership is in.
+  if (/\bdata science\b/i.test(title) && !/\bengineering\b/i.test(title)) return false;
   const family = ROLE_FAMILIES.test(title) || extraFamilies.some((f) => wordMatch(title, f));
   if (family && !IC_ENGINEER.test(title)) return true;
   if (/\b(cto|chief technology officer)\b/i.test(title)) return true;
@@ -36,7 +38,7 @@ export function isLeadershipTitle(title: string, extraFamilies: string[] = []): 
 
 /** Title words that mean another function even next to "engineering" ("Analytics Engineering", "Support Engineer"). */
 const OTHER_TITLE =
-  /\b(data science|analytics|sales|solutions|design|marketing|advertising|recruit\w*|account executive|customer success|support engineer\w*|business development|product (director|manager|management|lead)|(head|director|vp|vice president) of product)\b/i;
+  /\b(data science|analytics|sales|solutions|design|marketing|advertising|recruit\w*|account executive|customer success|support engineer\w*|business development|banking|advisory|product (director|manager|management|lead)|(head|director|vp|vice president) of product)\b/i;
 const ENGINEERING_TITLE = /\b(engineering|engineer|software)\b/i;
 /** Departments of other work. Weaker than the title: "Director of Engineering - Customer Workflows" is engineering. */
 const OTHER_FUNCTION =

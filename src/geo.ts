@@ -10,6 +10,8 @@ export interface Office {
   name: string;
   lat: number;
   lon: number;
+  /** ISO country code, e.g. "US". */
+  country: string;
 }
 
 interface City {
@@ -91,7 +93,7 @@ function place(phrase: string): Office | null {
   const best = candidates.find(fits);
   if (!best || (!country && best.population < 100_000)) return null;
   const [lon, lat] = best.loc.coordinates;
-  return { name: best.name, lat, lon };
+  return { name: best.name, lat, lon, country: best.country };
 }
 
 /**
@@ -110,6 +112,29 @@ export function placeOffices(location: string): Office[] {
     for (const o of each) if (o && !found.some((f) => f.name === o.name)) found.push(o);
   }
   return found;
+}
+
+/** An ISO code from a code or a country name as postings write it ("US", "USA", "United Kingdom"); null if unknown. */
+export function countryCode(name: string): string | null {
+  const k = key(name);
+  if (COUNTRIES[k]) return COUNTRIES[k];
+  return /^[a-z]{2}$/.test(k) ? k.toUpperCase() : null;
+}
+
+/**
+ * The countries a job board location names, from country words ("Remote (US-based)", "Remote, Poland") and the
+ * cities it places ("SG - Singapore", "San Francisco, CA"). Empty means it doesn't say ("Remote", "EMEA").
+ */
+export function locationCountries(location: string): string[] {
+  const found = new Set(placeOffices(location).map((o) => o.country));
+  const words = key(location).split(' ');
+  for (let n = 1; n <= 4; n++) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const code = COUNTRIES[words.slice(i, i + n).join(' ')];
+      if (code) found.add(code);
+    }
+  }
+  return [...found];
 }
 
 /**

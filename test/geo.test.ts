@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { placeOffices, postingOffices } from '../src/geo.ts';
+import { countryCode, locationCountries, placeOffices, postingOffices } from '../src/geo.ts';
 
 const names = (location: string) => placeOffices(location).map((o) => o.name);
 
@@ -42,4 +42,32 @@ test('postingOffices keeps model cities only when the posting names them', () =>
   const text = 'This role is based in our Austin office three days a week.';
   expect(postingOffices('Remote', ['Austin, TX'], text).map((o) => o.name)).toEqual(['Austin']);
   expect(postingOffices('Remote', ['Denver, CO'], text)).toEqual([]);
+});
+
+describe('locationCountries', () => {
+  // Real job board locations from the first directory batches, 2026-12-10.
+  test.each([
+    ['Remote (United States | Canada)', ['US', 'CA']],
+    ['Remote (US-based)', ['US']],
+    ['US Remote', ['US']],
+    ['US - San Francisco', ['US']],
+    ['SG - Singapore', ['SG']],
+    ['UK - London', ['GB']],
+    ['Remote, Poland; Remote, United Kingdom', ['PL', 'GB']],
+    ['Paris, France', ['FR']],
+    ['Bengaluru', ['IN']],
+    ['NYC', ['US']],
+    ['Washington DC Metro Area', ['US']],
+    ['San Francisco, California', ['US']],
+    ['Remote', []],
+    ['EMEA - Remote', []],
+    ['LatAm', []],
+  ])('%p', (location, expected) => expect(locationCountries(location).sort()).toEqual([...expected].sort()));
+
+  test('countryCode reads codes and names', () => {
+    expect(countryCode('US')).toBe('US');
+    expect(countryCode('United States')).toBe('US');
+    expect(countryCode('Canada')).toBe('CA');
+    expect(countryCode('North America')).toBeNull();
+  });
 });

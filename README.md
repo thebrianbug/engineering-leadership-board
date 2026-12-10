@@ -87,7 +87,7 @@ bun run import-directory     # adds the ~9.9k companies of the LastRound AI dire
 bun run daily                # seeds, companies with open roles, and 500 more; the model reads up to 100 new postings
 ```
 
-Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 100 new or changed postings a run (seeds first, then roles whose title and job board department look like engineering, then remote roles, then companies with the most engineering jobs open, then newest; order only, every posting is read eventually). Pass `--batch=N` or `--max-extract=N` to go faster or slower.
+Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 100 new or changed postings a run (seeds first, then roles whose title and job board department look like engineering, then roles in your `PRIORITY_COUNTRIES`, then roles whose same-titled sibling elsewhere hasn't been read, then remote roles, then companies with the most engineering jobs open, then newest; order only, every posting is read eventually). Pass `--batch=N` or `--max-extract=N` to go faster or slower.
 
 | Flag for `bun src/run.ts` (or `bun run daily --`) | Effect |
 |---|---|
@@ -117,8 +117,8 @@ companies ─► fetch boards ─► title prefilter ─► store + diff ─► 
 
 1. **Companies.** Your `config/seeds.json`, checked first, plus the [LastRound AI ATS company directory](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data): ~9.9k companies with their Greenhouse, Ashby, or Lever board IDs.
 2. **Fetch** (`src/sources.ts`). Each vendor's public job board API, about 20 boards at a time. No keys, no scraping.
-3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness and any in `EXTRA_TITLE_FAMILIES`; drops HR, product, design, sales, hardware. Roles the job board marks on-site or hybrid are read after remote ones.
-4. **Store and diff** (`db/schema.sql`). Posting text is hashed; only new or changed postings go to the model. Postings gone from a board that fetched fine are marked closed.
+3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness and any in `EXTRA_TITLE_FAMILIES`; drops HR, product, design, sales, hardware, data science, banking, freelance gigs, and internships. A posting stored before the filter tightened is marked skipped: never read, never shown.
+4. **Store and diff** (`db/schema.sql`). Posting text is hashed; only new or changed postings go to the model. A role posted once per city with the same text is read once, and the others reuse that reading. Postings gone from a board that fetched fine are marked closed.
 5. **Extract** (`src/extract.ts`, schema in `src/extraction.ts`). The model (Gemini by default, through its OpenAI-compatible API, with the answer held to the schema) returns the facts that decide fit, each with a word-for-word quote: function, level, years leading teams, managing managers, required certifications, whether the job centers on one stack, real remote status and countries, pay, company stage, product domain, employment type, travel, org size, specialist background, role focus. It records only what the posting says, so one extraction serves any reader.
 6. **Verify** (`src/match.ts`). A quote counts only if it's in the posting (ignoring whitespace and curly punctuation). Office cities are placed on the map by code (`src/geo.ts`), from the job board's location and the cities the posting names. The pipeline stores the verified quotes next to the extraction. A fail resting on an unverified quote drops to "stretch, check by hand."
 7. **Screen** (`src/screen.ts`, run by the board). Plain rules against your filters, in your browser, re-run on every role whenever you change a filter.
@@ -161,9 +161,9 @@ Labels, never filters: org size, contract or part-time, a certification or clear
 
 ## Configuration
 
-`.env` (see `.env.example`): `DATABASE_URL`; `GEMINI_API_KEY`; optional `EXTRACT_MODEL` (default `gemini-3.5-flash-lite`), and `EXTRACT_BASE_URL` with `EXTRACT_API_KEY` for another OpenAI-compatible provider; optional `EXTRA_TITLE_FAMILIES`, comma-separated title phrases for the prefilter to keep.
+`.env` (see `.env.example`): `DATABASE_URL`; `GEMINI_API_KEY`; optional `EXTRACT_MODEL` (default `gemini-3.5-flash-lite`), and `EXTRACT_BASE_URL` with `EXTRACT_API_KEY` for another OpenAI-compatible provider; optional `EXTRA_TITLE_FAMILIES`, comma-separated title phrases for the prefilter to keep; optional `PRIORITY_COUNTRIES` (e.g. `US,Canada`), countries whose roles the model reads first, an order and never a filter.
 
-The daily GitHub Actions run (`.github/workflows/daily.yml`) ships with its schedule off; uncomment it once set up. It needs `DATABASE_URL` and `GEMINI_API_KEY` as repository secrets, and optionally `EXTRA_TITLE_FAMILIES` as a repository variable. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the board stops updating.
+The daily GitHub Actions run (`.github/workflows/daily.yml`) ships with its schedule off; uncomment it once set up. It needs `DATABASE_URL` and `GEMINI_API_KEY` as repository secrets, and optionally `EXTRA_TITLE_FAMILIES` and `PRIORITY_COUNTRIES` as repository variables. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the board stops updating.
 
 ## Tests
 

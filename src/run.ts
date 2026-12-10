@@ -8,11 +8,14 @@
  *   --no-extract     fetch and store only
  *
  * EXTRA_TITLE_FAMILIES (comma-separated, optional) adds title phrases for the prefilter to keep.
+ * PRIORITY_COUNTRIES (comma-separated codes or names, optional, e.g. "US,Canada") has the model read roles in those
+ * countries first. Order only: roles elsewhere are still read, later.
  */
 import { parseArgs } from 'node:util';
 import { sql } from './db.ts';
 import { API_KEY, extract, isAccountFailure, isPermanentFailure, MODEL } from './extract.ts';
-import { postingOffices } from './geo.ts';
+import type { Extraction } from './extraction.ts';
+import { countryCode, locationCountries, postingOffices } from './geo.ts';
 import { verifiedQuotes } from './match.ts';
 import { BoardGoneError, fetchBoard, mapLimit } from './sources.ts';
 import { sha256 } from './text.ts';
@@ -30,6 +33,22 @@ const extraTitleFamilies = (process.env.EXTRA_TITLE_FAMILIES ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
+const priorityCountries = (process.env.PRIORITY_COUNTRIES ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+  .map((s) => {
+    const code = countryCode(s);
+    if (!code) throw new Error(`PRIORITY_COUNTRIES: unknown country "${s}" (use a code like US or a name like Canada)`);
+    return code;
+  });
+/** 0: the location names a priority country; 1: it names none (or none are set); 2: it names only other countries. */
+function regionRank(location: string): number {
+  if (priorityCountries.length === 0) return 1;
+  const countries = locationCountries(location);
+  if (countries.length === 0) return 1;
+  return countries.some((c) => priorityCountries.includes(c)) ? 0 : 2;
+}
 const positiveInt = (name: string, v: string) => {
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0) throw new Error(`--${name} must be a whole number (got ${v})`);
@@ -42,11 +61,13 @@ const maxExtract = positiveInt('max-extract', opts['max-extract']);
 // caught), plus a batch of the others, longest unchecked first: repeated runs sweep the directory a batch at a time.
 const watched = (await sql`
   select id, ats, slug, name from companies c
-  where active and (source = 'seed' or exists (select 1 from postings p where p.company_id = c.id and p.closed_on is null))
+  where active and (source = 'seed' or exists (
+    select 1 from postings p where p.company_id = c.id and p.closed_on is null and p.skipped_reason is null))
   order by (source = 'seed') desc, id`) as Company[];
 const batch = (await sql`
   select id, ats, slug, name from companies c
-  where active and source <> 'seed' and not exists (select 1 from postings p where p.company_id = c.id and p.closed_on is null)
+  where active and source <> 'seed' and not exists (
+    select 1 from postings p where p.company_id = c.id and p.closed_on is null and p.skipped_reason is null)
   order by last_checked nulls first, id
   limit ${batchSize}`) as Company[];
 const companies = [...watched, ...batch];
@@ -85,16 +106,22 @@ for (const [i, r] of results.entries()) {
       posted_at: p.postedAt,
       department: p.department,
       role_function: roleFunction(p.title, p.department),
+      region_rank: regionRank(p.location),
       skipped_reason: null,
     }));
   kept += rows.length;
+  // Postings stored before the title filter tightened: skipped, so the model never reads them and the board hides them.
+  const dropped = r.value.filter((p) => !isLeadershipTitle(p.title, extraTitleFamilies)).map((p) => p.id);
+  if (dropped.length) {
+    await sql`update postings set skipped_reason = 'title' where id in ${sql(dropped)} and skipped_reason is null`;
+  }
   if (rows.length) {
     await sql`
       insert into postings ${sql(rows)}
       on conflict (id) do update set
         title = excluded.title, location = excluded.location, workplace = excluded.workplace,
         url = excluded.url, comp = excluded.comp, text = excluded.text, text_hash = excluded.text_hash,
-        department = excluded.department, role_function = excluded.role_function,
+        department = excluded.department, role_function = excluded.role_function, region_rank = excluded.region_rank,
         skipped_reason = excluded.skipped_reason, last_seen = current_date, closed_on = null`;
   }
 }
@@ -148,15 +175,50 @@ if (!opts['no-extract'] && !hasKey) {
   console.warn('No model API key, so no postings were read. Set GEMINI_API_KEY in .env (see the README).');
 }
 
+/**
+ * The same company often posts one role once per city with the same text. A posting whose text matches one already
+ * read takes that reading instead of a model call; its own quotes and offices are still checked against it.
+ */
+async function reuseIdenticalReadings(): Promise<number> {
+  const copied: (Row & { extraction: Extraction })[] = await sql`
+    update postings p set extraction = s.extraction, extraction_hash = p.text_hash,
+      extraction_model = s.extraction_model, extract_error = null
+    from postings s
+    where p.closed_on is null and p.skipped_reason is null and p.extraction_hash is distinct from p.text_hash
+      and s.company_id = p.company_id and s.text_hash = p.text_hash and s.id <> p.id
+      and s.extraction is not null and s.extraction_hash = s.text_hash and s.extract_error is null
+    returning p.*, (select name from companies c where c.id = p.company_id) as company_name`;
+  for (const r of copied) {
+    await sql`
+      update postings set verified_quotes = ${verifiedQuotes(r.extraction, toPosting(r))},
+        offices = ${postingOffices(r.location, r.extraction.remote.office_cities, r.text)}
+      where id = ${r.id}`;
+  }
+  return copied.length;
+}
+
 if (!opts['no-extract'] && hasKey) {
+  let reused = await reuseIdenticalReadings();
   const pending: Row[] = await sql`
     select p.*, c.name as company_name from postings p join companies c on c.id = p.company_id
     where p.closed_on is null and p.skipped_reason is null and p.extraction_hash is distinct from p.text_hash
-    -- The cap goes first to seeds, then to roles that look like engineering (department and title, src/titles.ts),
-    -- then remote roles, then companies with the most engineering jobs open, then the newest. Order only: every
-    -- posting is read eventually.
+      -- Of postings with identical text at one company, read only the best placed (then the first); the rest reuse
+      -- its reading below. A role posted in Singapore and San Francisco waits in line as the San Francisco one.
+      and not exists (
+        select 1 from postings q
+        where q.company_id = p.company_id and q.text_hash = p.text_hash and q.id <> p.id
+          and (coalesce(q.region_rank, 1), q.id) < (coalesce(p.region_rank, 1), p.id)
+          and q.closed_on is null and q.skipped_reason is null)
+    -- The cap goes to seeds, then roles that look like engineering (title and department, src/titles.ts), then the
+    -- priority countries (PRIORITY_COUNTRIES), then roles whose same-titled sibling hasn't been read, then remote,
+    -- then companies with the most engineering jobs open, then the newest. Order only: every posting is read eventually.
     order by (c.source = 'seed') desc,
       case p.role_function when 'engineering' then 0 when 'other' then 2 else 1 end,
+      coalesce(p.region_rank, 1),
+      exists (
+        select 1 from postings q
+        where q.company_id = p.company_id and lower(q.title) = lower(p.title) and q.id <> p.id
+          and q.extraction is not null and q.closed_on is null),
       (coalesce(p.workplace, '') ~* '^\s*(on-?site|hybrid)\s*$') asc,
       c.engineering_jobs desc nulls last,
       p.first_seen desc
@@ -189,10 +251,12 @@ if (!opts['no-extract'] && hasKey) {
   if (accountError) {
     console.warn(`Stopped reading: a problem with the model account or quota, not the postings. They'll be retried next run.\n  ${String(accountError)}`);
   } else if (failed) console.log(`${failed} extractions failed (see postings.extract_error)`);
+  reused += await reuseIdenticalReadings();
+  if (reused) console.log(`${reused} postings reused the reading of an identical posting, with no model call`);
 }
 
 const [{ count: onBoard }] = await sql`
-  select count(*)::int as count from postings where closed_on is null and extraction is not null`;
+  select count(*)::int as count from postings where closed_on is null and skipped_reason is null and extraction is not null`;
 console.log(`${onBoard} open postings on the board`);
 
 await sql.close();

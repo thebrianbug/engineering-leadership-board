@@ -50,7 +50,31 @@ describe('isLeadershipTitle', () => {
     'Director, Product Design - Systems & Infrastructure',
     'Software Engineer - Developer Productivity',
     'Software Engineer - Frontend Developer Productivity',
+    // False hits from the first directory batches, 2026-12-10: about a third of what was pulled
+    'Managing Director - Digital Infrastructure, Investment Banking',
+    'Director, Investment Banking - Infrastructure M&A Advisory',
+    'Vice President, Investment Banking - Infrastructure M&A Advisory',
+    'Chief Technology Officer - AI Trainer - Freelance - 8-20 hrs/week - Remote',
+    'VP Operations - AI Trainer - Freelance - 8-20 hrs/week - Remote',
+    'CTO Founder Associate - internship',
+    'Product Director, Financial Markets (FX) & Financial Platform',
+    'Product Lead, Developer Experience',
+    'Director of Business Development - Airlines',
+    'Head Of Data Protection & DPO',
+    'Head of Platform and Channel Partnerships',
+    'Member of Technical Staff, Developer Experience',
+    'Head of Growth Data Science',
   ])('drops %p', (title) => expect(isLeadershipTitle(title)).toBe(false));
+
+  // Kept from the same batches: in scope, or close enough that the model should judge.
+  test.each([
+    'Director of Engineering - Customer Workflows',
+    'Engineering Director, Payments Platform',
+    'Director of AI/ML Research, Text-to-Speech',
+    'Head of Security & IT',
+    'Director of Engineering, Data',
+    'Director of Data & ML Engineering',
+  ])('still keeps %p', (title) => expect(isLeadershipTitle(title)).toBe(true));
 });
 
 describe('roleFunction (orders which postings the model reads first; never filters)', () => {
@@ -73,5 +97,7 @@ describe('roleFunction (orders which postings the model reads first; never filte
     ['Engineering Director, Payments Platform', 'Engineering / Payments Platform', 'engineering'],
     ['Director of Engineering', null, 'engineering'], // no department: the title decides
     ['Head of Operations', null, 'unknown'],
+    // Real case (2026-12-10 run): "Infrastructure" here is an investment banking sector.
+    ['Managing Director - Digital Infrastructure, Investment Banking', null, 'other'],
   ])('%p in %p is %p', (title, department, expected) => expect(roleFunction(title, department)).toBe(expected));
 });

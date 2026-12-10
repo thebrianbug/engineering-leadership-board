@@ -12,7 +12,7 @@ export async function loadBoard(sql: postgres.Sql): Promise<{ items: BoardItem[]
         to_char(p.last_seen, 'YYYY-MM-DD') as "lastSeen",
         to_char(p.posted_at, 'YYYY-MM-DD') as "postedAt"
       from postings p join companies c on c.id = p.company_id
-      where p.closed_on is null and p.extraction is not null
+      where p.closed_on is null and p.skipped_reason is null and p.extraction is not null
       order by p.first_seen desc`,
     sql<{ today: string; checked: string | null }[]>`
       select to_char(current_date, 'YYYY-MM-DD') as today,

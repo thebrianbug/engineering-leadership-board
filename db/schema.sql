@@ -28,6 +28,7 @@ create table if not exists postings (
   posted_at timestamptz,
   department text,                 -- the job board's department and team, when given
   role_function text,              -- 'engineering', 'other', or 'unknown' from the title and department; orders the model's queue
+  region_rank smallint,            -- 0 in a PRIORITY_COUNTRIES country, 1 unknown, 2 elsewhere; orders the model's queue
   first_seen date not null default current_date,
   last_seen date not null default current_date,
   closed_on date,
@@ -48,6 +49,7 @@ alter table companies add column if not exists open_jobs int;
 alter table companies add column if not exists engineering_jobs int;
 alter table postings add column if not exists department text;
 alter table postings add column if not exists role_function text;
+alter table postings add column if not exists region_rank smallint;
 alter table postings drop column if exists verdict;
 alter table postings drop column if exists reasons;
 alter table postings drop column if exists score;

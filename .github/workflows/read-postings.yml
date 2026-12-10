@@ -11,7 +11,7 @@ concurrency:
   group: pipeline # never alongside fetch-boards.yml
   cancel-in-progress: false
 jobs:
-  run:
+  read-postings:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

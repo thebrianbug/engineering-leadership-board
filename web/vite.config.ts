@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     sveltekit({
-      adapter: adapter(),
+      // Deployed to Vercel by .github/workflows/ci.yml.
+      adapter: adapter({ runtime: 'nodejs24.x' }),
       // One .env for the whole repo: DATABASE_URL lives in the root .env the pipeline reads.
       // SvelteKit reads env files from env.dir, not Vite's envDir.
       env: { dir: '..' },

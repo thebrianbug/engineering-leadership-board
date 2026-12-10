@@ -188,19 +188,20 @@ On days you want the backlog to move faster, run `bun run daily --max-minutes=40
 
 ## Putting the board online
 
-The board is a SvelteKit app, so it runs on any host SvelteKit has an adapter for; `adapter-auto` picks the right one on Vercel, Netlify, and Cloudflare. On Vercel:
+`.github/workflows/ci.yml` tests every push and pull request. On `main` it then migrates the production database and deploys the board to Vercel, built in the Action (the board imports the screen from `src/`, outside `web/`). Until the steps below are done, those deploy steps skip instead of failing.
 
-1. **Add a project** from this GitHub repo and set **Root Directory** to `web`. Keep "Include files outside the root directory in the Build Step" on: the board imports the screen from `src/`.
-2. **Environment variables:**
+1. **Create the Vercel project from your machine**, without connecting the Git repository (the Action deploys, so Vercel shouldn't build pushes too): `cd web && bunx vercel link`. Leave **Root Directory** empty. `web/.vercel/project.json` (gitignored) now holds the project's ids.
+2. **Environment variables** in the Vercel project (Settings, Environment Variables, Production):
    - `DATABASE_URL`: the Supabase **transaction pooler** string (port 6543), which suits short-lived serverless functions; the board's client already turns off prepared statements, which that pooler needs. The pipeline keeps the session pooler.
    - Optional `SITE_CREDIT_NAME` and `SITE_CREDIT_URL`: a "Built by" link in the footer. Set on the host, so the repo names no one.
-3. **Deploy**, then under **Domains** add your domain and create the DNS record Vercel shows (a `CNAME` for a subdomain) at your DNS provider.
+3. **GitHub settings** for the deploy: a `VERCEL_TOKEN` secret (vercel.com/account/tokens), and `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` variables from `web/.vercel/project.json`, which aren't secret: `gh secret set VERCEL_TOKEN`, `gh variable set VERCEL_ORG_ID --body <orgId>`, `gh variable set VERCEL_PROJECT_ID --body <projectId>`. The deploy job runs in a `Production` environment, which GitHub creates on the first run; add required reviewers there if you want to approve each deploy.
+4. **Deploy:** push to `main`, or re-run the latest CI run. Then under the project's **Domains** add your domain and create the DNS record Vercel shows (a `CNAME` for a subdomain) at your DNS provider.
 
 The page tells the CDN to keep a copy for 10 minutes (the data changes at most every 30), so visits rarely reach the database. Filters stay in each visitor's browser.
 
 ## Changing the schema
 
-The schema is `src/schema.ts` ([Drizzle](https://orm.drizzle.team/)). After changing it, run `bun run db:generate` to write a migration into `db/migrations/`, read the SQL it wrote, and commit both. `bun run migrate` applies whatever a database hasn't had yet, locally and in the daily Action, so the hosted database catches up on the next run. Queries stay plain SQL through Bun's `SQL`.
+The schema is `src/schema.ts` ([Drizzle](https://orm.drizzle.team/)). After changing it, run `bun run db:generate` to write a migration into `db/migrations/`, read the SQL it wrote, and commit both. `bun run migrate` applies whatever a database hasn't had yet, locally and on every deploy. CI fails a schema change that has no migration. Queries stay plain SQL through Bun's `SQL`.
 
 ## Tests
 

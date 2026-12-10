@@ -1,0 +1,105 @@
+name: CI
+# Tests every push and pull request. On main it then migrates the production database and deploys the board to Vercel.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # A throwaway Postgres, the same major version as compose.yaml, to apply the migrations to.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Install the board
+        run: bun install --frozen-lockfile
+        working-directory: web
+      - name: Type check
+        run: bun run check
+      - name: Test
+        run: bun test
+      # A schema change committed without its migration would reach production as nothing at all.
+      - name: Check the migrations match src/schema.ts
+        run: |
+          bunx drizzle-kit generate --name unexpected
+          if [ -n "$(git status --porcelain db/migrations)" ]; then
+            echo "src/schema.ts has changes with no migration: run 'bun run db:generate' and commit db/migrations/."
+            exit 1
+          fi
+      - name: Apply the migrations to an empty database, twice
+        run: bun run migrate && bun run migrate
+      - name: Check the board
+        run: bun run check
+        working-directory: web
+      - name: Build the board
+        run: bun run build
+        working-directory: web
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: Production
+    # A normal deploy takes a minute or two; this bounds a stuck Vercel or database call to a fixed loss.
+    timeout-minutes: 10
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install
+        run: bun install --frozen-lockfile
+      # Before the new board goes live, so it never queries columns the database doesn't have yet.
+      # Migrations only add, so the board still running meanwhile is unaffected.
+      - name: Migrate the production database
+        timeout-minutes: 2
+        # Skipped, not failed, until the DATABASE_URL secret exists (README, "Running it in GitHub Actions").
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "No DATABASE_URL secret yet: skipping."; exit 0; fi
+          bun run migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Skipped until the Vercel project exists (README, "Putting the board online"), so main stays green before then.
+      - name: Install the board
+        if: vars.VERCEL_PROJECT_ID != ''
+        run: bun install --frozen-lockfile
+        working-directory: web
+      - name: Pull Vercel settings and environment
+        if: vars.VERCEL_PROJECT_ID != ''
+        timeout-minutes: 2
+        run: bunx vercel pull --yes --environment production --token=${{ secrets.VERCEL_TOKEN }}
+        working-directory: web
+      # Built here rather than by Vercel, because the board imports the screen from ../src.
+      - name: Build for Vercel
+        if: vars.VERCEL_PROJECT_ID != ''
+        timeout-minutes: 5
+        run: bunx vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        working-directory: web
+      - name: Deploy to Vercel
+        if: vars.VERCEL_PROJECT_ID != ''
+        timeout-minutes: 3
+        run: bunx vercel deploy --prebuilt --prod --yes --token=${{ secrets.VERCEL_TOKEN }}
+        working-directory: web

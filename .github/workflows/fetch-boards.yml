@@ -20,8 +20,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install
         run: bun install --frozen-lockfile
-      - name: Test
-        run: bun test
+      # CI tests every push and migrates on deploy; this is a cheap guard in case a deploy failed partway.
       - name: Apply the schema
         run: bun run migrate # applies only the migrations this database has not had
         env:

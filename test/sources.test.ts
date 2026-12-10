@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { parseCsvLine, parseDirectory } from '../src/directory.ts';
-import { parseBoard } from '../src/sources.ts';
+import { mapLimit, pacer, parseBoard } from '../src/sources.ts';
 import { isLeadershipTitle } from '../src/titles.ts';
 import type { Ats, Company } from '../src/types.ts';
 
@@ -65,4 +65,19 @@ describe('LastRound directory', () => {
   test('fails loudly if the columns change', () => {
     expect(() => parseDirectory('vendor,name,slug\nashby,X,x')).toThrow('unexpected directory columns');
   });
+});
+
+test('pacer spaces call starts evenly, and overlapping work does not add waiting', async () => {
+  const pace = pacer(600); // one start every 100 ms
+  const starts: number[] = [];
+  const t0 = Date.now();
+  // Two workers, each "request" taking 150 ms: starts stay ~100 ms apart, as the limit allows.
+  await mapLimit([1, 2, 3, 4], 2, async () => {
+    await pace();
+    starts.push(Date.now() - t0);
+    await Bun.sleep(150);
+  });
+  const gaps = starts.slice(1).map((s, i) => s - starts[i]);
+  for (const g of gaps) expect(g).toBeGreaterThanOrEqual(95);
+  expect(starts[3]).toBeLessThan(400); // 4 starts at 0, 100, 200, 300 ms: no extra idle
 });

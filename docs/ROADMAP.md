@@ -53,7 +53,8 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 ## 4. Sizing and cost (2026-12-09)
 
 - A random sample of 300 directory boards scaled up to **~3,800 leadership-ish titles, ~600 remote-ish**, before the AI screen.
-- AI cost on Opus 5.5 ($4 / $20 per M tokens): ~$13 for a first full pass of ~600 postings, ~$0.50 to $1.50 a day after. Haiku 5.5 would be under $1 and pennies. Everything else is free tiers. `--max-extract` (default 100) is the brake.
+- AI cost on Opus 5.5 ($4 / $20 per M tokens): ~$13 for a first full pass of ~600 postings, ~$0.50 to $1.50 a day after. Haiku 5.5 would be under $1 and pennies. Everything else is free tiers. `--max-extract` is the brake.
+- Gemini free tier, measured 2026-12-10: the per-minute limit (15) was hit, not the daily one (peak 100 of 500). Runs now pace calls to 12 a minute by start time, two in flight, read up to 450 a day, and stop starting calls 20 minutes in (`--max-minutes`) so a CI run never idles toward its timeout. After the new title filter the directory holds roughly 4,000 postings: about a week of free daily runs, or a few long local runs. Pay (Tier 1, $5 prepaid) only to clear that backlog faster, or if new postings outgrow ~450 a day.
 - The board sends every open extraction to the browser: roughly 2 KB each, so ~1 MB at 600 roles. Fine for one reader; page or trim it before going public.
 
 ## 5. Next steps

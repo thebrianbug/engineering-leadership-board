@@ -4,9 +4,13 @@
  *
  * Flags:
  *   --batch=N        besides seeds and companies with open roles, check N more, longest unchecked first (default 500)
- *   --max-extract=N  cap AI calls this run (default 100), the cost brake
+ *   --max-extract=N  cap AI calls this run (default 450, under the Gemini free tier's 500 a day), the cost brake
+ *   --max-minutes=N  stop starting new model calls N minutes after the run began (default 20, inside the CI job's
+ *                    timeout); the rest wait for the next run
  *   --no-extract     fetch and store only
  *
+ * EXTRACT_RPM (optional, default 12) paces model calls to that many a minute, under the free tier's 15. Raise it on a
+ * paid tier.
  * EXTRA_TITLE_FAMILIES (comma-separated, optional) adds title phrases for the prefilter to keep.
  * PRIORITY_COUNTRIES (comma-separated codes or names, optional, e.g. "US,Canada") has the model read roles in those
  * countries first. Order only: roles elsewhere are still read, later.
@@ -17,15 +21,17 @@ import { API_KEY, extract, isAccountFailure, isPermanentFailure, MODEL } from '.
 import type { Extraction } from './extraction.ts';
 import { countryCode, locationCountries, postingOffices } from './geo.ts';
 import { verifiedQuotes } from './match.ts';
-import { BoardGoneError, fetchBoard, mapLimit } from './sources.ts';
+import { BoardGoneError, fetchBoard, mapLimit, pacer } from './sources.ts';
 import { sha256 } from './text.ts';
 import { isLeadershipTitle, roleFunction } from './titles.ts';
 import type { Company, Posting } from './types.ts';
 
+const startedAt = Date.now();
 const { values: opts } = parseArgs({
   options: {
     batch: { type: 'string', default: '500' },
-    'max-extract': { type: 'string', default: '100' },
+    'max-extract': { type: 'string', default: '450' },
+    'max-minutes': { type: 'string', default: '20' },
     'no-extract': { type: 'boolean', default: false },
   },
 });
@@ -56,6 +62,9 @@ const positiveInt = (name: string, v: string) => {
 };
 const batchSize = positiveInt('batch', opts.batch);
 const maxExtract = positiveInt('max-extract', opts['max-extract']);
+const deadline = startedAt + positiveInt('max-minutes', opts['max-minutes']) * 60_000;
+const extractRpm = Number(process.env.EXTRACT_RPM || 12);
+if (!(extractRpm > 0)) throw new Error(`EXTRACT_RPM must be a positive number (got ${process.env.EXTRACT_RPM})`);
 
 // 1. Fetch. Every run checks the seeds and every company with open leadership roles (so changes and closings are
 // caught), plus a batch of the others, longest unchecked first: repeated runs sweep the directory a batch at a time.
@@ -225,10 +234,17 @@ if (!opts['no-extract'] && hasKey) {
     limit ${maxExtract}`;
   console.log(`extracting ${pending.length} postings with ${MODEL}…`);
   let failed = 0;
+  let outOfTime = 0;
   let accountError: unknown = null;
-  // Two at a time: free tiers limit requests per minute, and the SDK backs off and retries on a 429.
+  // Paced to EXTRACT_RPM by start time, two in flight so a slow response overlaps the gap: as fast as the limit
+  // allows, no idle beyond it. The SDK still backs off and retries a stray 429.
+  const pace = pacer(extractRpm);
   await mapLimit(pending, 2, async (r) => {
     if (accountError) return; // every other posting would fail the same way
+    // Checked before and after the wait: once time is up, the rest are skipped at once rather than each waiting a slot.
+    if (Date.now() > deadline) return void outOfTime++;
+    await pace();
+    if (Date.now() > deadline) return void outOfTime++;
     try {
       const e = await extract(toPosting(r));
       await sql`
@@ -251,6 +267,7 @@ if (!opts['no-extract'] && hasKey) {
   if (accountError) {
     console.warn(`Stopped reading: a problem with the model account or quota, not the postings. They'll be retried next run.\n  ${String(accountError)}`);
   } else if (failed) console.log(`${failed} extractions failed (see postings.extract_error)`);
+  if (outOfTime) console.log(`${outOfTime} postings left for the next run: the --max-minutes budget ran out`);
   reused += await reuseIdenticalReadings();
   if (reused) console.log(`${reused} postings reused the reading of an identical posting, with no model call`);
 }

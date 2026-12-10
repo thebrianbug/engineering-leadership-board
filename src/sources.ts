@@ -165,3 +165,18 @@ export async function mapLimit<T, R>(
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
+
+/**
+ * Spaces calls `60 / perMinute` seconds apart by when they start, not by sleeping after each: with two in flight,
+ * a slow response overlaps the gap, so a run goes as fast as the rate limit allows and no faster.
+ */
+export function pacer(perMinute: number): () => Promise<void> {
+  const gap = 60_000 / perMinute;
+  let nextStart = 0;
+  return async () => {
+    const now = Date.now();
+    const start = Math.max(now, nextStart);
+    nextStart = start + gap;
+    if (start > now) await Bun.sleep(start - now);
+  };
+}

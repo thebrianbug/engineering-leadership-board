@@ -23,7 +23,7 @@ jobs:
       - name: Test
         run: bun test
       - name: Apply the schema
-        run: bun run migrate # idempotent: creates or updates the tables
+        run: bun run migrate # applies only the migrations this database has not had
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
       - name: Fetch boards

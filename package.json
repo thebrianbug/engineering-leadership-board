@@ -6,6 +6,7 @@
     "daily": "bun src/run.ts",
     "board": "cd web && bun run dev",
     "migrate": "bun scripts/migrate.ts",
+    "db:generate": "drizzle-kit generate",
     "import-directory": "bun scripts/import-directory.ts",
     "capture-fixtures": "bun scripts/capture-fixtures.ts",
     "capture-extractions": "bun scripts/capture-extractions.ts",
@@ -14,12 +15,14 @@
   },
   "dependencies": {
     "all-the-cities": "^3.1.0",
+    "drizzle-orm": "1.0.0-rc.6",
     "entities": "^9.0.0",
     "openai": "^7.72.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "drizzle-kit": "1.0.0-rc.6",
     "typescript": "^7.0.2"
   }
 }

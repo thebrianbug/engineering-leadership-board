@@ -60,7 +60,7 @@ Each entry is `{ "ats": "greenhouse" | "ashby" | "lever", "slug": "...", "name":
 
 ```sh
 docker compose up -d     # Postgres on localhost:54329, data kept in a Docker volume
-bun run migrate          # creates the tables; safe to re-run
+bun run migrate          # applies the migrations in db/migrations/; safe to re-run
 ```
 
 ### 5. Load companies and do a small first run
@@ -119,7 +119,7 @@ companies ─► fetch boards ─► title prefilter ─► store + diff ─► 
 1. **Companies.** Your `config/seeds.json`, checked first, plus the [LastRound AI ATS company directory](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data): ~9.9k companies with their Greenhouse, Ashby, or Lever board IDs.
 2. **Fetch** (`src/sources.ts`). Each vendor's public job board API, about 20 boards at a time. No keys, no scraping.
 3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness and any in `EXTRA_TITLE_FAMILIES`; drops HR, product, design, sales, hardware, data science, banking, freelance gigs, and internships. A posting stored before the filter tightened is marked skipped: never read, never shown.
-4. **Store and diff** (`db/schema.sql`). Posting text is hashed; only new or changed postings go to the model. A role posted once per city with the same text is read once, and the others reuse that reading. Postings gone from a board that fetched fine are marked closed.
+4. **Store and diff** (`src/schema.ts`). Posting text is hashed; only new or changed postings go to the model. A role posted once per city with the same text is read once, and the others reuse that reading. Postings gone from a board that fetched fine are marked closed.
 5. **Extract** (`src/extract.ts`, schema in `src/extraction.ts`). The model (Gemini by default, through its OpenAI-compatible API, with the answer held to the schema) returns the facts that decide fit, each with a word-for-word quote: function, level, years leading teams, managing managers, required certifications, whether the job centers on one stack, real remote status and countries, pay, company stage, product domain, employment type, travel, org size, specialist background, role focus. It records only what the posting says, so one extraction serves any reader.
 6. **Verify** (`src/match.ts`). A quote counts only if it's in the posting (ignoring whitespace and curly punctuation). Office cities are placed on the map by code (`src/geo.ts`), from the job board's location and the cities the posting names. The pipeline stores the verified quotes next to the extraction. A fail resting on an unverified quote drops to "stretch, check by hand."
 7. **Screen** (`src/screen.ts`, run by the board). Plain rules against your filters, in your browser, re-run on every role whenever you change a filter.
@@ -179,7 +179,7 @@ Both ship with their schedules commented out. Actions can't reach a database on 
 2. **Copy the session pooler connection string:** the project's **Connect** button, then **Session pooler**. Use the pooler, not the direct connection: the direct one is IPv6 only, and GitHub's runners don't have IPv6. Put your password into it.
 3. **Point `.env` at it:** comment out the local `DATABASE_URL` line and add the Supabase one, as `.env.example` shows. Local runs and the board now use the same data as the Actions.
 4. **Create the tables:** `bun run migrate`. This is also the connection test. The schema turns on row level security, which closes Supabase's Data API to these tables; the pipeline and the board connect as the owner and aren't affected.
-5. **Load companies:** `bun run import-directory` (your `config/seeds.json` too, if you have one). Or, to keep what your local database has already read, copy it over instead, into the empty tables: `docker compose exec -T db pg_dump -U postgres --data-only postgres | docker compose exec -T db psql "$(grep '^DATABASE_URL=' .env | cut -d= -f2-)"`. The local container is the source; the Supabase string comes from `.env`.
+5. **Load companies:** `bun run import-directory` (your `config/seeds.json` too, if you have one). Or, to keep what your local database has already read, copy it over instead, into the empty tables: `docker compose exec -T db pg_dump -U postgres --data-only -t companies -t postings postgres | docker compose exec -T db psql -v ON_ERROR_STOP=1 "$(grep '^DATABASE_URL=' .env | cut -d= -f2-)"`. The local container is the source; the Supabase string comes from `.env`. Only the two tables are copied: the migration history is the new database's own.
 6. **Add the repository secrets and variables** (Settings, Secrets and variables, Actions), or with the GitHub CLI: `gh secret set DATABASE_URL` and `gh secret set GEMINI_API_KEY` (each prompts for the value), and optionally `gh variable set PRIORITY_COUNTRIES --body US`, plus `EXTRA_TITLE_FAMILIES` or `EXTRACT_RPM`.
 7. **Run each once by hand** and read the logs: `gh workflow run fetch-boards.yml`, wait for it, then `gh workflow run read-postings.yml`.
 8. **Uncomment the schedules** in both files and push.
@@ -197,6 +197,10 @@ The board is a SvelteKit app, so it runs on any host SvelteKit has an adapter fo
 3. **Deploy**, then under **Domains** add your domain and create the DNS record Vercel shows (a `CNAME` for a subdomain) at your DNS provider.
 
 The page tells the CDN to keep a copy for 10 minutes (the data changes at most every 30), so visits rarely reach the database. Filters stay in each visitor's browser.
+
+## Changing the schema
+
+The schema is `src/schema.ts` ([Drizzle](https://orm.drizzle.team/)). After changing it, run `bun run db:generate` to write a migration into `db/migrations/`, read the SQL it wrote, and commit both. `bun run migrate` applies whatever a database hasn't had yet, locally and in the daily Action, so the hosted database catches up on the next run. Queries stay plain SQL through Bun's `SQL`.
 
 ## Tests
 

@@ -1,0 +1,141 @@
+import { htmlToText } from './text.ts';
+import type { Company, Posting } from './types.ts';
+
+const UA = 'engineering-leadership-board/0.1 (open source job board reader)';
+
+async function getJson(url: string): Promise<unknown> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
+    if (res.status === 404) throw new BoardGoneError(url);
+    if (res.ok) return res.json();
+    if (res.status === 429 || res.status >= 500) {
+      await Bun.sleep(1000 * 2 ** attempt);
+      continue;
+    }
+    throw new Error(`${res.status} ${url}`);
+  }
+  throw new Error(`gave up after retries: ${url}`);
+}
+
+export class BoardGoneError extends Error {}
+
+// Response shapes: only the fields we use. Verified against live APIs 2026-12-09.
+interface GreenhouseJobs {
+  jobs: {
+    id: number;
+    title: string;
+    absolute_url: string;
+    location?: { name?: string };
+    content?: string;
+    first_published?: string;
+  }[];
+}
+interface AshbyBoard {
+  jobs: {
+    id: string;
+    title: string;
+    jobUrl: string;
+    location?: string;
+    workplaceType?: string;
+    isRemote?: boolean;
+    isListed?: boolean;
+    descriptionPlain?: string;
+    publishedAt?: string;
+    compensation?: { compensationTierSummary?: string };
+  }[];
+}
+type LeverPostings = {
+  id: string;
+  text: string;
+  hostedUrl: string;
+  workplaceType?: string;
+  categories?: { location?: string; allLocations?: string[] };
+  descriptionPlain?: string;
+  additionalPlain?: string;
+  lists?: { text: string; content: string }[];
+  createdAt?: number;
+}[];
+
+export async function fetchBoard(c: Company): Promise<Posting[]> {
+  const base = { companyId: c.id, companyName: c.name };
+  switch (c.ats) {
+    case 'greenhouse': {
+      const data = (await getJson(
+        `https://boards-api.greenhouse.io/v1/boards/${c.slug}/jobs?content=true`,
+      )) as GreenhouseJobs;
+      return data.jobs.map((j) => ({
+        ...base,
+        id: `greenhouse:${c.slug}:${j.id}`,
+        title: j.title.trim(),
+        location: j.location?.name ?? '',
+        workplace: null,
+        url: j.absolute_url,
+        comp: null,
+        text: htmlToText(j.content ?? ''),
+        postedAt: j.first_published ?? null,
+      }));
+    }
+    case 'ashby': {
+      const data = (await getJson(
+        `https://api.ashbyhq.com/posting-api/job-board/${c.slug}?includeCompensation=true`,
+      )) as AshbyBoard;
+      return data.jobs
+        .filter((j) => j.isListed !== false)
+        .map((j) => ({
+          ...base,
+          id: `ashby:${c.slug}:${j.id}`,
+          title: j.title.trim(),
+          location: j.location ?? '',
+          workplace: j.workplaceType ?? (j.isRemote ? 'Remote' : null),
+          url: j.jobUrl,
+          comp: j.compensation?.compensationTierSummary ?? null,
+          text: (j.descriptionPlain ?? '').trim(),
+          postedAt: j.publishedAt ?? null,
+        }));
+    }
+    case 'lever': {
+      const data = (await getJson(
+        `https://api.lever.co/v0/postings/${c.slug}?mode=json`,
+      )) as LeverPostings;
+      return data.map((j) => ({
+        ...base,
+        id: `lever:${c.slug}:${j.id}`,
+        title: j.text.trim(),
+        location: j.categories?.allLocations?.join('; ') ?? j.categories?.location ?? '',
+        workplace: j.workplaceType ?? null,
+        url: j.hostedUrl,
+        comp: null,
+        text: [
+          j.descriptionPlain ?? '',
+          ...(j.lists ?? []).map((l) => `${l.text}\n${htmlToText(l.content)}`),
+          j.additionalPlain ?? '',
+        ]
+          .join('\n\n')
+          .trim(),
+        postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : null,
+      }));
+    }
+  }
+}
+
+/** Run `fn` over `items` with at most `limit` in flight. */
+export async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        results[i] = { status: 'fulfilled', value: await fn(items[i]) };
+      } catch (reason) {
+        results[i] = { status: 'rejected', reason };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}

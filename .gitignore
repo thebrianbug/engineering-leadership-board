@@ -1,0 +1,10 @@
+node_modules
+out
+.env
+.env.*
+!.env.example
+
+# Personal: a reader's screen, hand-picked companies, private working notes
+config/profile.json
+config/seeds.json
+CLAUDE.local.md

@@ -1,0 +1,7 @@
+[
+  { "ats": "greenhouse", "slug": "figma", "name": "Figma" },
+  { "ats": "greenhouse", "slug": "discord", "name": "Discord" },
+  { "ats": "ashby", "slug": "linear", "name": "Linear" },
+  { "ats": "ashby", "slug": "posthog", "name": "PostHog" },
+  { "ats": "lever", "slug": "spotify", "name": "Spotify" }
+]

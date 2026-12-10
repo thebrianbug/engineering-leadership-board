@@ -1,0 +1,43 @@
+-- Engineering Leadership Board. Apply with: bun run migrate
+
+create table if not exists companies (
+  id serial primary key,
+  ats text not null check (ats in ('greenhouse', 'ashby', 'lever')),
+  slug text not null,
+  name text not null,
+  source text not null,            -- 'lastround' (directory), 'seed' (hand-picked), 'discovery'
+  active boolean not null default true,
+  last_ok date,                    -- last day the board fetched without error
+  fail_count int not null default 0,
+  unique (ats, slug)
+);
+
+create table if not exists postings (
+  id text primary key,             -- ats:slug:vendor_job_id
+  company_id int not null references companies (id),
+  title text not null,
+  location text not null,
+  workplace text,
+  url text not null,
+  comp text,
+  text text not null,
+  text_hash text not null,
+  posted_at timestamptz,
+  first_seen date not null default current_date,
+  last_seen date not null default current_date,
+  closed_on date,
+  skipped_reason text,             -- set when the free prefilter rules it out before the AI screen
+  extraction jsonb,
+  extraction_hash text,            -- text_hash the extraction was made from; differs when the posting changed
+  extraction_model text,
+  extract_error text,
+  verdict text check (verdict in ('pass', 'stretch', 'fail')),
+  reasons jsonb,
+  score real,
+  screened_at timestamptz,
+  emailed_on date
+);
+
+create index if not exists postings_open on postings (closed_on) where closed_on is null;
+create index if not exists postings_to_extract on postings (company_id)
+  where closed_on is null and skipped_reason is null and extraction_hash is distinct from text_hash;

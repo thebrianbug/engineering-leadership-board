@@ -1,0 +1,28 @@
+name: daily
+on:
+  schedule:
+    - cron: '0 12 * * *' # 12:00 UTC, early morning US time
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      # The reader's profile stays out of the repo: it comes from a secret holding config/profile.json.
+      - name: Write profile
+        env:
+          PROFILE_JSON: ${{ secrets.PROFILE_JSON }}
+        run: |
+          if [ -z "$PROFILE_JSON" ]; then echo "PROFILE_JSON secret is not set"; exit 1; fi
+          printf '%s' "$PROFILE_JSON" > config/profile.json
+      - run: bun src/run.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DIGEST_FROM: ${{ secrets.DIGEST_FROM }}
+          DIGEST_TO: ${{ secrets.DIGEST_TO }}

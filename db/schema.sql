@@ -10,6 +10,8 @@ create table if not exists companies (
   last_ok date,                    -- last day the board fetched without error
   last_checked date,               -- last day a run tried the board; runs check the longest unchecked first
   fail_count int not null default 0,
+  open_jobs int,                   -- every job on the board at the last check, leadership or not
+  engineering_jobs int,            -- of those, the ones that look like engineering (src/titles.ts); orders the model's queue
   unique (ats, slug)
 );
 
@@ -24,6 +26,8 @@ create table if not exists postings (
   text text not null,
   text_hash text not null,
   posted_at timestamptz,
+  department text,                 -- the job board's department and team, when given
+  role_function text,              -- 'engineering', 'other', or 'unknown' from the title and department; orders the model's queue
   first_seen date not null default current_date,
   last_seen date not null default current_date,
   closed_on date,
@@ -40,6 +44,10 @@ create table if not exists postings (
 alter table postings add column if not exists verified_quotes jsonb;
 alter table postings add column if not exists offices jsonb;
 alter table companies add column if not exists last_checked date;
+alter table companies add column if not exists open_jobs int;
+alter table companies add column if not exists engineering_jobs int;
+alter table postings add column if not exists department text;
+alter table postings add column if not exists role_function text;
 alter table postings drop column if exists verdict;
 alter table postings drop column if exists reasons;
 alter table postings drop column if exists score;

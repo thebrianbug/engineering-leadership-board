@@ -28,6 +28,7 @@ interface GreenhouseJobs {
     location?: { name?: string };
     content?: string;
     first_published?: string;
+    departments?: { name?: string }[];
   }[];
 }
 interface AshbyBoard {
@@ -42,6 +43,8 @@ interface AshbyBoard {
     descriptionPlain?: string;
     publishedAt?: string;
     compensation?: { compensationTierSummary?: string };
+    department?: string;
+    team?: string;
   }[];
 }
 type LeverPostings = {
@@ -49,7 +52,7 @@ type LeverPostings = {
   text: string;
   hostedUrl: string;
   workplaceType?: string;
-  categories?: { location?: string; allLocations?: string[] };
+  categories?: { location?: string; allLocations?: string[]; department?: string; team?: string };
   descriptionPlain?: string;
   additionalPlain?: string;
   lists?: { text: string; content: string }[];
@@ -91,6 +94,7 @@ export function parseBoard(c: Company, raw: unknown): Posting[] {
         comp: null,
         text: htmlToText(j.content ?? ''),
         postedAt: j.first_published ?? null,
+        department: joinParts(...(j.departments ?? []).map((d) => d.name)),
       }));
     }
     case 'ashby': {
@@ -107,6 +111,7 @@ export function parseBoard(c: Company, raw: unknown): Posting[] {
           comp: j.compensation?.compensationTierSummary ?? null,
           text: (j.descriptionPlain ?? '').trim(),
           postedAt: j.publishedAt ?? null,
+          department: joinParts(j.department, j.team),
         }));
     }
     case 'lever': {
@@ -127,9 +132,16 @@ export function parseBoard(c: Company, raw: unknown): Posting[] {
           .join('\n\n')
           .trim(),
         postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : null,
+        department: joinParts(j.categories?.department, j.categories?.team),
       }));
     }
   }
+}
+
+/** "Product / Engineering" from a department and a team; repeats and blanks dropped, null if nothing is left. */
+function joinParts(...parts: (string | undefined)[]): string | null {
+  const kept = [...new Set(parts.map((p) => p?.trim()).filter((p): p is string => !!p))];
+  return kept.length ? kept.join(' / ') : null;
 }
 
 /** Run `fn` over `items` with at most `limit` in flight. */

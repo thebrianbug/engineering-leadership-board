@@ -31,6 +31,7 @@ function posting(text: string, over: Partial<Posting> = {}): Posting {
     comp: null,
     text,
     postedAt: null,
+    department: null,
     ...over,
   };
 }

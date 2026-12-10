@@ -16,7 +16,7 @@ import { postingOffices } from './geo.ts';
 import { verifiedQuotes } from './match.ts';
 import { BoardGoneError, fetchBoard, mapLimit } from './sources.ts';
 import { sha256 } from './text.ts';
-import { isLeadershipTitle } from './titles.ts';
+import { isLeadershipTitle, roleFunction } from './titles.ts';
 import type { Company, Posting } from './types.ts';
 
 const { values: opts } = parseArgs({
@@ -67,6 +67,9 @@ for (const [i, r] of results.entries()) {
     continue;
   }
   okIds.push(c.id);
+  // The whole board, not just leadership roles: how many engineering jobs a company has open ranks its postings.
+  const engineeringJobs = r.value.filter((p) => roleFunction(p.title, p.department) === 'engineering').length;
+  await sql`update companies set open_jobs = ${r.value.length}, engineering_jobs = ${engineeringJobs} where id = ${c.id}`;
   const rows = r.value
     .filter((p) => isLeadershipTitle(p.title, extraTitleFamilies))
     .map((p) => ({
@@ -80,6 +83,8 @@ for (const [i, r] of results.entries()) {
       text: p.text,
       text_hash: sha256(p.text),
       posted_at: p.postedAt,
+      department: p.department,
+      role_function: roleFunction(p.title, p.department),
       skipped_reason: null,
     }));
   kept += rows.length;
@@ -89,6 +94,7 @@ for (const [i, r] of results.entries()) {
       on conflict (id) do update set
         title = excluded.title, location = excluded.location, workplace = excluded.workplace,
         url = excluded.url, comp = excluded.comp, text = excluded.text, text_hash = excluded.text_hash,
+        department = excluded.department, role_function = excluded.role_function,
         skipped_reason = excluded.skipped_reason, last_seen = current_date, closed_on = null`;
   }
 }
@@ -120,6 +126,7 @@ type Row = {
   text_hash: string;
   posted_at: string | null;
   company_id: number;
+  department: string | null;
 };
 const toPosting = (r: Row): Posting => ({
   id: r.id,
@@ -132,6 +139,7 @@ const toPosting = (r: Row): Posting => ({
   comp: r.comp,
   text: r.text,
   postedAt: r.posted_at,
+  department: r.department,
 });
 
 // GEMINI_API_KEY, or EXTRACT_API_KEY for another provider.
@@ -144,8 +152,14 @@ if (!opts['no-extract'] && hasKey) {
   const pending: Row[] = await sql`
     select p.*, c.name as company_name from postings p join companies c on c.id = p.company_id
     where p.closed_on is null and p.skipped_reason is null and p.extraction_hash is distinct from p.text_hash
-    -- Remote roles first, so the cap goes where most readers look; hybrid and on-site roles follow as the cap allows.
-    order by (c.source = 'seed') desc, (coalesce(p.workplace, '') ~* '^\s*(on-?site|hybrid)\s*$') asc, p.first_seen desc
+    -- The cap goes first to seeds, then to roles that look like engineering (department and title, src/titles.ts),
+    -- then remote roles, then companies with the most engineering jobs open, then the newest. Order only: every
+    -- posting is read eventually.
+    order by (c.source = 'seed') desc,
+      case p.role_function when 'engineering' then 0 when 'other' then 2 else 1 end,
+      (coalesce(p.workplace, '') ~* '^\s*(on-?site|hybrid)\s*$') asc,
+      c.engineering_jobs desc nulls last,
+      p.first_seen desc
     limit ${maxExtract}`;
   console.log(`extracting ${pending.length} postings with ${MODEL}…`);
   let failed = 0;

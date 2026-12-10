@@ -35,4 +35,6 @@ export interface Posting {
   comp: string | null;
   text: string;
   postedAt: string | null;
+  /** The job board's department and team ("Product / Engineering"), when it gives one. Orders the model's queue. */
+  department: string | null;
 }

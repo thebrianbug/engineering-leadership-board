@@ -87,7 +87,7 @@ bun run import-directory     # adds the ~9.9k companies of the LastRound AI dire
 bun run daily                # seeds, companies with open roles, and 500 more; the model reads up to 100 new postings
 ```
 
-Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 100 new or changed postings a run (seeds first, then remote roles, then newest). Pass `--batch=N` or `--max-extract=N` to go faster or slower.
+Run `bun run daily` once a day. Each run checks your seeds and every company with open leadership roles, so changes and closings are caught, plus a batch of 500 other companies, longest unchecked first: the whole directory is covered in about 20 runs, never all at once. The model reads at most 100 new or changed postings a run (seeds first, then roles whose title and job board department look like engineering, then remote roles, then companies with the most engineering jobs open, then newest; order only, every posting is read eventually). Pass `--batch=N` or `--max-extract=N` to go faster or slower.
 
 | Flag for `bun src/run.ts` (or `bun run daily --`) | Effect |
 |---|---|

@@ -33,3 +33,26 @@ export function isLeadershipTitle(title: string, extraFamilies: string[] = []): 
   return LEADERSHIP.test(title) && ENGINEERING.test(title);
 }
 
+
+/** Title words that mean another function even next to "engineering" ("Analytics Engineering", "Support Engineer"). */
+const OTHER_TITLE =
+  /\b(data science|analytics|sales|solutions|design|marketing|advertising|recruit\w*|account executive|customer success|support engineer\w*|business development|product (director|manager|management|lead)|(head|director|vp|vice president) of product)\b/i;
+const ENGINEERING_TITLE = /\b(engineering|engineer|software)\b/i;
+/** Departments of other work. Weaker than the title: "Director of Engineering - Customer Workflows" is engineering. */
+const OTHER_FUNCTION =
+  /\b(sales|account|customer|support|success|marketing|advertising|design|data science|analytics|people|talent|recruit\w*|finance|legal|administrative|solutions)\b/i;
+const ENGINEERING_FUNCTION = /\b(engineering|engineer|software|dev|developer|platform|infrastructure|r&d|security|sre|devops)\b/i;
+
+/**
+ * A cheap guess at a posting's function from its title and the job board's department, used only to order which
+ * postings the model reads first. The model's reading is still the judge: this never fails or hides a role.
+ * The title decides first; the department only when the title doesn't say.
+ */
+export function roleFunction(title: string, department: string | null): 'engineering' | 'other' | 'unknown' {
+  if (OTHER_TITLE.test(title)) return 'other';
+  if (ENGINEERING_TITLE.test(title)) return 'engineering';
+  if (department && OTHER_FUNCTION.test(department)) return 'other';
+  if (ENGINEERING_FUNCTION.test(department ?? '') || ENGINEERING_FUNCTION.test(title)) return 'engineering';
+  if (OTHER_FUNCTION.test(title)) return 'other';
+  return 'unknown';
+}

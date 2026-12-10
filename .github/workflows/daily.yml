@@ -1,7 +1,8 @@
 name: daily
 on:
-  schedule:
-    - cron: '0 12 * * *' # 12:00 UTC, early morning US time
+  # Schedule off until the database, Claude credentials, and Actions secrets are set up. To turn it on:
+  # schedule:
+  #   - cron: '0 12 * * *' # 12:00 UTC, early morning US time
   workflow_dispatch: {}
 jobs:
   run:

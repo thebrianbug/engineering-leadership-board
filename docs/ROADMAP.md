@@ -51,7 +51,7 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 - [ ] First AI run: `bun src/run.ts --companies=5 --max-extract=10 --no-email`; save a couple of the responses as extraction fixtures
 - [ ] Spot-check those 10 verdicts by hand; every disagreement becomes a test case or a prompt fix
 - [ ] Import the full directory and let `--max-extract` work through the backlog
-- [ ] Resend sender; GitHub repo; Actions secrets (including `PROFILE_JSON`); confirm one scheduled run
+- [ ] Resend sender; Actions secrets (including `PROFILE_JSON`); one manual run (`gh workflow run daily.yml`), then uncomment the schedule in `.github/workflows/daily.yml`
 - [ ] One week of digests, then judge against the done criterion
 
 ### Later, only if Phase 1 holds up

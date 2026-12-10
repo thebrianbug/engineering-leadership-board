@@ -74,7 +74,7 @@ Always: hybrid and on-site roles, required certifications, and non-software role
 
 `.env` (see `.env.example`): `DATABASE_URL`; `ANTHROPIC_API_KEY` (or `ant auth login` locally); optional `EXTRACT_MODEL` (default `claude-opus-5-5`); `RESEND_API_KEY`, `DIGEST_FROM`, `DIGEST_TO` to email the digest instead of saving it to `out/`.
 
-The daily GitHub Actions run (`.github/workflows/daily.yml`) needs the same values as repository secrets, plus `PROFILE_JSON`: the contents of your `config/profile.json`, so your screen is never committed. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the digest stops.
+The daily GitHub Actions run (`.github/workflows/daily.yml`) ships with its schedule off; uncomment it once set up. It needs the same values as repository secrets, plus `PROFILE_JSON`: the contents of your `config/profile.json`, so your screen is never committed. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the digest stops.
 
 ## Tests
 

@@ -186,6 +186,18 @@ Both ship with their schedules commented out. Actions can't reach a database on 
 
 On days you want the backlog to move faster, run `bun run daily --max-minutes=40` on your machine: whatever it reads is no longer waiting for the Actions. Actions logs are public on a public repo, so runs log counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable them in the Actions tab if the board stops updating.
 
+## Putting the board online
+
+The board is a SvelteKit app, so it runs on any host SvelteKit has an adapter for; `adapter-auto` picks the right one on Vercel, Netlify, and Cloudflare. On Vercel:
+
+1. **Add a project** from this GitHub repo and set **Root Directory** to `web`. Keep "Include files outside the root directory in the Build Step" on: the board imports the screen from `src/`.
+2. **Environment variables:**
+   - `DATABASE_URL`: the Supabase **transaction pooler** string (port 6543), which suits short-lived serverless functions; the board's client already turns off prepared statements, which that pooler needs. The pipeline keeps the session pooler.
+   - Optional `SITE_CREDIT_NAME` and `SITE_CREDIT_URL`: a "Built by" link in the footer. Set on the host, so the repo names no one.
+3. **Deploy**, then under **Domains** add your domain and create the DNS record Vercel shows (a `CNAME` for a subdomain) at your DNS provider.
+
+The page tells the CDN to keep a copy for 10 minutes (the data changes at most every 30), so visits rarely reach the database. Filters stay in each visitor's browser.
+
 ## Tests
 
 ```sh

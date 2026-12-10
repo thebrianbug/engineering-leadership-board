@@ -141,4 +141,5 @@
   <a class="underline" href="https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data">LastRound AI ATS directory</a> (CC BY
   4.0). City locations from <a class="underline" href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Inspired by
   <a class="underline" href="https://jobs.soundherald.com/">SoundHerald's VP Talent Board</a>.
+  {#if data.credit}Built by <a class="underline" href={data.credit.url}>{data.credit.name}</a>.{/if}
 </footer>

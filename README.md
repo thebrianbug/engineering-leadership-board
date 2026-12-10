@@ -177,9 +177,9 @@ Both ship with their schedules commented out. Actions can't reach a database on 
 
 1. **Create a project** at [supabase.com](https://supabase.com). Keep the database password.
 2. **Copy the session pooler connection string:** the project's **Connect** button, then **Session pooler**. Use the pooler, not the direct connection: the direct one is IPv6 only, and GitHub's runners don't have IPv6. Put your password into it.
-3. **Create the tables** from your machine: `DATABASE_URL='<connection string>' bun run migrate`. This is also the connection test. The schema turns on row level security, which closes Supabase's Data API to these tables; the pipeline and the board connect as the owner and aren't affected.
-4. **Load companies:** `DATABASE_URL='<connection string>' bun run import-directory` (your `config/seeds.json` too, if you have one). To keep what your local database has already read instead, copy it over: `docker compose exec -T db pg_dump -U postgres --data-only postgres | docker compose exec -T db psql '<connection string>'` (run it after step 3, into empty tables).
-5. **Point `.env` at it** (`DATABASE_URL=<connection string>`), so local runs and the board use the same data.
+3. **Point `.env` at it:** comment out the local `DATABASE_URL` line and add the Supabase one, as `.env.example` shows. Local runs and the board now use the same data as the Actions.
+4. **Create the tables:** `bun run migrate`. This is also the connection test. The schema turns on row level security, which closes Supabase's Data API to these tables; the pipeline and the board connect as the owner and aren't affected.
+5. **Load companies:** `bun run import-directory` (your `config/seeds.json` too, if you have one). Or, to keep what your local database has already read, copy it over instead, into the empty tables: `docker compose exec -T db pg_dump -U postgres --data-only postgres | docker compose exec -T db psql "$(grep '^DATABASE_URL=' .env | cut -d= -f2-)"`. The local container is the source; the Supabase string comes from `.env`.
 6. **Add the repository secrets and variables** (Settings, Secrets and variables, Actions), or with the GitHub CLI: `gh secret set DATABASE_URL` and `gh secret set GEMINI_API_KEY` (each prompts for the value), and optionally `gh variable set PRIORITY_COUNTRIES --body US`, plus `EXTRA_TITLE_FAMILIES` or `EXTRACT_RPM`.
 7. **Run each once by hand** and read the logs: `gh workflow run fetch-boards.yml`, wait for it, then `gh workflow run read-postings.yml`.
 8. **Uncomment the schedules** in both files and push.

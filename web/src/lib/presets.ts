@@ -134,7 +134,6 @@ export const execStagesOf = (p: Profile) =>
 export function advancedCount(p: Profile, d: Profile): number {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const keys: (keyof Profile)[] = [
-    'softwareOnly',
     'rejectCertifications',
     'rejectClearances',
     'managesManagers',

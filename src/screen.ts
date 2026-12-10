@@ -53,7 +53,9 @@ export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: V
     }
   };
 
-  if (profile.softwareOnly && !e.is_software_engineering_leadership) {
+  // The board's scope, not a filter: like the title prefilter, it decides what the board covers. Still shown under Fail
+  // with its quote, so a wrong call by the model can be caught.
+  if (!e.is_software_engineering_leadership) {
     add('function', 'fail', 'Not software engineering leadership', e.function_quote);
   }
 

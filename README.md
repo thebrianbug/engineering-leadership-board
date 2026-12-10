@@ -133,7 +133,7 @@ Filters are saved in your browser (`localStorage`) and never sent anywhere: the 
 
 ## Your filters
 
-Every pass, stretch, or fail comes from a filter you can change; anything else is only a label. A first visit starts permissive, except for the board's scope (remote, software engineering leadership) and required certifications, each a filter you can turn off. Controls are dropdowns, chips, and searchable lists rather than free text: a choice fills in the words postings actually use (picking "United States" also matches "US", "USA", and "North America"). The choices live in `web/src/lib/presets.ts`; the fields they set are documented in `src/profile.ts`.
+Every pass, stretch, or fail comes from a filter you can change, with one exception: the board's scope. Roles that aren't software engineering leadership (a Data Science director, a VP of process engineering) always fail, shown under Fail with the quote so a wrong call can be caught. Anything else is only a label. A first visit starts permissive, except for remote work and required certifications, each a filter you can turn off. Controls are dropdowns, chips, and searchable lists rather than free text: a choice fills in the words postings actually use (picking "United States" also matches "US", "USA", and "North America"). The choices live in `web/src/lib/presets.ts`; the fields they set are documented in `src/profile.ts`.
 
 **Quick filters**, always visible:
 
@@ -150,7 +150,7 @@ Every pass, stretch, or fail comes from a filter you can change; anything else i
 
 | Filter | Fails or stretches on |
 |---|---|
-| Rule out | Roles that aren't software engineering leadership (on by default); roles requiring a certification or license (on); roles requiring a clearance or background investigation (off). Whatever isn't ruled out shows as a label |
+| Rule out | Roles requiring a certification or license (on); roles requiring a clearance or background investigation (off). Whatever isn't ruled out shows as a label |
 | I've managed managers | Managing managers required |
 | Stacks you've shipped; specialties | Main deliverable on another stack; a required specialty you don't have (none picked: don't check) |
 | Head, VP, and CTO roles | Company stages where those roles fit |

@@ -224,14 +224,13 @@ describe('screen', () => {
     expect(screen(e, p, { ...reader, rejectClearances: true }).verdict).toBe('fail');
   });
 
-  test('certifications and non-software roles fail only while their filters are on', () => {
+  test('certifications fail only while their filter is on; non-software roles always fail (the board scope)', () => {
     const quote = 'PMP certification required.';
     const cert = ex({ required_certifications: [{ name: 'PMP', kind: 'certification', quote }] });
     expect(screen(cert, posting(quote), { ...reader, rejectCertifications: false }).verdict).toBe('pass');
     const hardware = ex({ is_software_engineering_leadership: false, function_quote: 'Lead our battery cell engineering team.' });
     const hp = posting('Lead our battery cell engineering team.');
     expect(screen(hardware, hp, reader).verdict).toBe('fail');
-    expect(screen(hardware, hp, { ...reader, softwareOnly: false }).verdict).toBe('pass');
   });
   test('a fail whose quote is not in the posting drops to stretch', () => {
     const p = posting('We are a remote-first team.');

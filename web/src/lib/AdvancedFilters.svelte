@@ -53,10 +53,6 @@
       <fieldset class="space-y-2">
         <legend class="label">Rule out</legend>
         <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" bind:checked={profile.softwareOnly} />
-          Roles that aren't software engineering leadership
-        </label>
-        <label class="flex items-center gap-2 text-sm">
           <input type="checkbox" bind:checked={profile.rejectCertifications} />
           Roles requiring a certification or license
         </label>

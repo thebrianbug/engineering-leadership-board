@@ -7,7 +7,6 @@ import { ProfileSchema, type Profile } from '../src/profile.ts';
 export const reader: Profile = ProfileSchema.parse({
   leadershipYears: 4,
   managesManagers: false,
-  softwareOnly: true,
   rejectCertifications: true,
   rejectClearances: false,
   workplaces: ['remote'],

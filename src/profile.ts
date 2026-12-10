@@ -31,8 +31,6 @@ export const ProfileSchema = z
     /** Years leading engineering teams, as a recruiter counts them. Postings asking up to 1.5 more pass, up to 3.5 more stretch. */
     leadershipYears: z.number().min(0),
     managesManagers: z.boolean(),
-    /** Fail roles that aren't software engineering leadership (hardware, manufacturing, a non-engineering role with a tech title). */
-    softwareOnly: z.boolean(),
     /** Fail roles that require a certification, license, or regulatory approval. Off: shown as a note. */
     rejectCertifications: z.boolean(),
     /** Fail roles that require a security clearance or government background investigation. Off: shown as a note. */
@@ -76,7 +74,6 @@ export type Profile = z.infer<typeof ProfileSchema>;
 export const DEFAULT_PROFILE: Profile = {
   leadershipYears: 5,
   managesManagers: true,
-  softwareOnly: true,
   rejectCertifications: true,
   rejectClearances: false,
   workplaces: ['remote'],

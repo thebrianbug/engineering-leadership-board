@@ -17,8 +17,7 @@ Bun + TypeScript. Postgres via Bun's built-in `SQL` (Supabase in production). Cl
 
 ## Conventions
 
-- **No em dashes, and no " - " asides, in anything a person reads** (README, docs, digest copy, any public page). Use colons, commas, or separate sentences.
-- **Use the built-in file tools** (Read, Edit, Write) for file changes, not Python or ad hoc scripts.
+- **No em dashes, and no asides set off by a spaced hyphen, in anything a person reads** (README, docs, digest copy, any public page). Use colons, commas, or separate sentences. `test/repo.test.ts` checks this.
 - **Recommend, don't survey.** When there's a choice, give one recommendation and the reason; ask only when the answer is genuinely the maintainer's call.
 
 ## The profile

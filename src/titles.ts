@@ -11,28 +11,21 @@ const ENGINEERING =
 
 /** Titles that mention engineering words but aren't engineering leadership. */
 const EXCLUDE =
-  /\b(assistant|corporate development|professional services|sourcing|procurement|gtm|go-to-market|product manag\w*|program manag\w*|project manag\w*|hr|human resources|people|talent|recruit\w*|sales|account|marketing|finance|legal|business partner|customer success|solutions? engineer\w*|sales engineer\w*|field|mechanical|electrical|civil|structural|chemical|manufacturing|supply chain|hardware|construction|facilities|process engineer\w*|quality assurance manager)\b/i;
+  /\b(assistant|corporate development|professional services|sourcing|procurement|gtm|go-to-market|product manag\w*|product design\w*|program manag\w*|project manag\w*|hr|human resources|people|talent|recruit\w*|sales|account|marketing|finance|legal|business partner|customer success|solutions? engineer\w*|sales engineer\w*|field|mechanical|electrical|civil|structural|chemical|manufacturing|supply chain|hardware|construction|facilities|process engineer\w*|quality assurance manager)\b/i;
 
 /** Engineering leadership role families that don't read as classic leadership titles. */
 const TARGET_FAMILIES =
   /\b(developer (productivity|experience)|devex|engineering (effectiveness|excellence|enablement)|ai enablement|flow engineer\w*|(director|head) of (agile|delivery|engineering operations))\b/i;
 
+/** Individual-contributor engineer titles; a role family in one ("Software Engineer - Developer Productivity") isn't leadership. */
+const IC_ENGINEER =
+  /\b(software|backend|back-end|frontend|front-end|full[- ]?stack|mobile|ios|android|data|ml|machine learning|platform|infrastructure|site reliability|devops|security|qa|test)\s+engineer\b/i;
+
 export function isLeadershipTitle(title: string): boolean {
   if (EXCLUDE.test(title)) return false;
-  if (TARGET_FAMILIES.test(title)) return true;
+  if (TARGET_FAMILIES.test(title) && !IC_ENGINEER.test(title)) return true;
   if (/\b(cto|chief technology officer)\b/i.test(title)) return true;
   return LEADERSHIP.test(title) && ENGINEERING.test(title);
-}
-
-export type TitleLevel = 'em' | 'director' | 'head' | 'vp' | 'cto' | 'other';
-
-export function titleLevel(title: string): TitleLevel {
-  if (/\b(cto|chief technology officer)\b/i.test(title)) return 'cto';
-  if (/\b(vp|svp|vice president)\b/i.test(title)) return 'vp';
-  if (/\bhead of\b/i.test(title)) return 'head';
-  if (/\bdirector\b/i.test(title)) return 'director';
-  if (/\bmanager\b/i.test(title)) return 'em';
-  return 'other';
 }
 
 /**

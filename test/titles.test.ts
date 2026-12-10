@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isLeadershipTitle, obviouslyNotRemote, titleLevel } from '../src/titles.ts';
+import { isLeadershipTitle, obviouslyNotRemote } from '../src/titles.ts';
 
 describe('isLeadershipTitle', () => {
   // Real titles from the 2026-12-09 sample of 300 boards
@@ -19,6 +19,8 @@ describe('isLeadershipTitle', () => {
     'Flow Engineer',
     'Director of Agile',
     'Head of AI Enablement Engineering',
+    // From the fixture capture, 2026-12-09: "Design Systems" is an engineering team, not product design
+    'Manager, Software Engineering - AI Design Systems',
   ])('keeps %p', (title) => expect(isLeadershipTitle(title)).toBe(true));
 
   test.each([
@@ -36,17 +38,12 @@ describe('isLeadershipTitle', () => {
     'Director, Professional Services Technical Architects',
     'Strategic Sourcing Manager, Engineering Technology & Software',
     'Director, GTM Engineering',
+    // False hits from the fixture capture, 2026-12-09
+    'Director, Product Design - AI & Context',
+    'Director, Product Design - Systems & Infrastructure',
+    'Software Engineer - Developer Productivity',
+    'Software Engineer - Frontend Developer Productivity',
   ])('drops %p', (title) => expect(isLeadershipTitle(title)).toBe(false));
-});
-
-describe('titleLevel', () => {
-  test('levels', () => {
-    expect(titleLevel('VP, Software Engineering')).toBe('vp');
-    expect(titleLevel('Head of Engineering')).toBe('head');
-    expect(titleLevel('Sr. Director of Engineering, Growth')).toBe('director');
-    expect(titleLevel('Engineering Manager, Payments')).toBe('em');
-    expect(titleLevel('Chief Technology Officer')).toBe('cto');
-  });
 });
 
 describe('obviouslyNotRemote', () => {

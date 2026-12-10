@@ -3,7 +3,7 @@ import type { Company, Posting } from './types.ts';
 
 const UA = 'engineering-leadership-board/0.1 (open source job board reader)';
 
-async function getJson(url: string): Promise<unknown> {
+export async function getJson(url: string): Promise<unknown> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
     if (res.status === 404) throw new BoardGoneError(url);
@@ -56,13 +56,31 @@ type LeverPostings = {
   createdAt?: number;
 }[];
 
+/** Each vendor's public job board endpoint. */
+export function boardUrl(c: Pick<Company, 'ats' | 'slug'>): string {
+  switch (c.ats) {
+    case 'greenhouse':
+      return `https://boards-api.greenhouse.io/v1/boards/${c.slug}/jobs?content=true`;
+    case 'ashby':
+      return `https://api.ashbyhq.com/posting-api/job-board/${c.slug}?includeCompensation=true`;
+    case 'lever':
+      return `https://api.lever.co/v0/postings/${c.slug}?mode=json`;
+  }
+}
+
 export async function fetchBoard(c: Company): Promise<Posting[]> {
+  return parseBoard(c, await getJson(boardUrl(c)));
+}
+
+/**
+ * A vendor's raw response to normalized postings. Pure, so it can be tested offline against the
+ * saved responses in test/fixtures/ (refresh them with `bun run capture-fixtures`).
+ */
+export function parseBoard(c: Company, raw: unknown): Posting[] {
   const base = { companyId: c.id, companyName: c.name };
   switch (c.ats) {
     case 'greenhouse': {
-      const data = (await getJson(
-        `https://boards-api.greenhouse.io/v1/boards/${c.slug}/jobs?content=true`,
-      )) as GreenhouseJobs;
+      const data = raw as GreenhouseJobs;
       return data.jobs.map((j) => ({
         ...base,
         id: `greenhouse:${c.slug}:${j.id}`,
@@ -76,9 +94,7 @@ export async function fetchBoard(c: Company): Promise<Posting[]> {
       }));
     }
     case 'ashby': {
-      const data = (await getJson(
-        `https://api.ashbyhq.com/posting-api/job-board/${c.slug}?includeCompensation=true`,
-      )) as AshbyBoard;
+      const data = raw as AshbyBoard;
       return data.jobs
         .filter((j) => j.isListed !== false)
         .map((j) => ({
@@ -94,9 +110,7 @@ export async function fetchBoard(c: Company): Promise<Posting[]> {
         }));
     }
     case 'lever': {
-      const data = (await getJson(
-        `https://api.lever.co/v0/postings/${c.slug}?mode=json`,
-      )) as LeverPostings;
+      const data = raw as LeverPostings;
       return data.map((j) => ({
         ...base,
         id: `lever:${c.slug}:${j.id}`,

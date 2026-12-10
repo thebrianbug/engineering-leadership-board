@@ -7,4 +7,5 @@ out
 # Personal: a reader's screen, hand-picked companies, private working notes
 config/profile.json
 config/seeds.json
+config/private-terms.txt
 CLAUDE.local.md

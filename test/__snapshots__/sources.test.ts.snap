@@ -1,0 +1,715 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`greenhouse-figma.json matches the snapshot 1`] = `
+[
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "figma",
+    "id": "greenhouse:figma:6130865004",
+    "leadership": true,
+    "location": "San Francisco, CA • New York, NY • United States",
+    "postedAt": "2026-07-31T15:25:07-04:00",
+    "text": "Figma is growing our team of passionate creatives and builders on a mission to make design accessible to all. Figma’s platform helps teams bring ideas to life—whether you're brainstorming, creating a prototype, translating designs into code, or iterating with AI. From idea to product, Figma empowers teams to streamline workflows, move faster, and work together in real time from anywhere in the world. If you're excited to shape the future of design and collaboration, join us!",
+    "title": "Director, Data Science",
+    "url": "https://boards.greenhouse.io/figma/jobs/6130865004?gh_jid=6130865004",
+    "workplace": null,
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "figma",
+    "id": "greenhouse:figma:6201114004",
+    "leadership": false,
+    "location": "San Francisco, CA • New York, NY • United States",
+    "postedAt": "2026-09-22T19:04:41-04:00",
+    "text": 
+"Figma is growing our team of passionate creatives and builders on a mission to make design accessible to all. Figma’s platform helps teams bring ideas to life—whether you're brainstorming, creating a prototype, translating designs into code, or iterating with AI. From idea to product, Figma empowers teams to streamline workflows, move faster, and work together in real time from anywhere in the world. If you're excited to shape the future of design and collaboration, join us!
+
+We're looking for an experienced Design Leader to oversee our Context Platform Pillar, which homes several critical company initiatives including Design Systems, Code, MCP, CMS, Community, and more. Think of it as the team that drives the most important context for AI agents to help you design better products.
+
+In this role, you'll tackle strategic challenges from building new products to evolving and scaling existing ones - all while empowering your teams to deliver ambitious, high-quality work. If you're a leader who is especially deep in understanding modern AI + Design Systems workflows, and very passionate about empowering Designers through platform-wide investments in Figma's ecosystem, this role is for you."
+,
+    "title": "Director, Product Design - AI & Context",
+    "url": "https://boards.greenhouse.io/figma/jobs/6201114004?gh_jid=6201114004",
+    "workplace": null,
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "figma",
+    "id": "greenhouse:figma:6251950004",
+    "leadership": false,
+    "location": "San Francisco, CA • New York, NY • United States",
+    "postedAt": "2026-11-16T11:08:09-05:00",
+    "text": 
+"Figma is growing our team of passionate creatives and builders on a mission to make design accessible to all. Figma’s platform helps teams bring ideas to life—whether you're brainstorming, creating a prototype, translating designs into code, or iterating with AI. From idea to product, Figma empowers teams to streamline workflows, move faster, and work together in real time from anywhere in the world. If you're excited to shape the future of design and collaboration, join us!
+
+We're looking for a Design Leader to oversee multiple Systems and Infrastructure teams as the company transforms and expands. This is a rare opportunity to become the steward of the system behind how Figma designs and builds Figma: the foundations, tokens and variables, component libraries, tooling, governance, and shared infrastructure that help our teams create with quality and coherence at scale. The work will shape every Figma product and, through them, the experience of millions of people."
+,
+    "title": "Director, Product Design - Systems & Infrastructure",
+    "url": "https://boards.greenhouse.io/figma/jobs/6251950004?gh_jid=6251950004",
+    "workplace": null,
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "figma",
+    "id": "greenhouse:figma:6280374004",
+    "leadership": false,
+    "location": "San Francisco, CA • New York, NY • United States",
+    "postedAt": "2026-12-08T11:01:19-05:00",
+    "text": 
+"Figma is growing our team of passionate creatives and builders on a mission to make design accessible to all. Figma’s platform helps teams bring ideas to life—whether you're brainstorming, creating a prototype, translating designs into code, or iterating with AI. From idea to product, Figma empowers teams to streamline workflows, move faster, and work together in real time from anywhere in the world. If you're excited to shape the future of design and collaboration, join us!
+
+We are looking for an Account Executive, Emerging Enterprise who will play a critical role in driving sales and maximizing revenue with our customers. You will be responsible for targeting, building and nurturing positive relationships with key decision-makers, understanding complex business needs, and delivering innovative solutions across our product suite. This is an opportunity to accelerate your career, learn from leading sellers in the industry and build an incredible network of cross functional partners at Figma.
+
+This is a full time role that can be held from one of our US hubs (in office 2 days/week) or remotely in the United States.
+
+What you'll do at Figma:"
+,
+    "title": "Account Executive, Emerging Enterprise",
+    "url": "https://boards.greenhouse.io/figma/jobs/6280374004?gh_jid=6280374004",
+    "workplace": null,
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "figma",
+    "id": "greenhouse:figma:5426468004",
+    "leadership": false,
+    "location": "San Francisco, CA • New York, NY • United States",
+    "postedAt": "2025-01-28T18:57:29-05:00",
+    "text": 
+"Figma is growing our team of passionate creatives and builders on a mission to make design accessible to all. Figma’s platform helps teams bring ideas to life—whether you're brainstorming, creating a prototype, translating designs into code, or iterating with AI. From idea to product, Figma empowers teams to streamline workflows, move faster, and work together in real time from anywhere in the world. If you're excited to shape the future of design and collaboration, join us!
+
+We are looking for an Enterprise Account Executive who will play a critical role driving sales and maximizing revenue with our Enterprise customers. You will be responsible for targeting, building and nurturing positive relationships with key executive level decision-makers, understanding complex business needs, and delivering innovative solutions across our product suite. This is an opportunity to accelerate your career, learn from leading sellers in the industry and build an incredible network of cross functional partners at Figma.
+
+This is a full time role that can be held from one of our US hubs or remotely in the United States.
+
+What you'll do at Figma:
+
+- Create and manage a pipeline of Enterprise accounts to consistently meet or exceed quarterly and annual sales targets"
+,
+    "title": "Account Executive, Enterprise",
+    "url": "https://boards.greenhouse.io/figma/jobs/5426468004?gh_jid=5426468004",
+    "workplace": null,
+  },
+]
+`;
+
+exports[`greenhouse-discord.json matches the snapshot 1`] = `
+[
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "discord",
+    "id": "greenhouse:discord:8649856002",
+    "leadership": true,
+    "location": "Remote (West Coast)",
+    "postedAt": "2026-07-27T17:23:50-04:00",
+    "text": 
+"Discord has a highly engaged community of millions of daily active users who use the platform for many different reasons, but there’s one thing that nearly everyone does: play video games. Discord plays a uniquely important role in the future of gaming, and we are focused on making it easier and more fun for people to hang out before, during, and after playing games.
+
+More broadly, Discord is about empowering people to find belonging in all kinds of communities, and those people trust us to keep their communications safe. Our Platform Security Engineering team protects the systems we use to create Discord, making the “secure way” the “easy way.”
+
+We’re looking for an Engineering Manager to lead a team of software engineers in articulating and pursuing the most leveraged opportunities to reduce security risk across Engineering. This team will design and build lovable “paved paths” for managing identities and access, shipping code, configuring cloud infrastructure, and operating services. If you’re an Engineering Manager who’s deeply curious, eager to own technically and socially complex projects, and excited to improve security and privacy at Discord, read on!
+
+What you'll do"
+,
+    "title": "Engineering Manager, Platform Security",
+    "url": "https://job-boards.greenhouse.io/discord/jobs/8649856002",
+    "workplace": null,
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "discord",
+    "id": "greenhouse:discord:8945798002",
+    "leadership": false,
+    "location": "Los Angeles Metropolitan Area or New York City Metropolitan Area",
+    "postedAt": "2026-11-19T21:12:00-05:00",
+    "text": 
+"Discord has a highly engaged community of millions of daily active users who use the platform for many different reasons, but there’s one thing that nearly everyone does: play video games. Discord plays a uniquely important role in the future of gaming, and we are focused on making it easier and more fun for people to hang out before, during, and after playing games.
+
+We are seeking an experienced Account Executive to join our Media & Entertainment vertical within Discord's Advertising Solutions (Quests) organization. This role is perfect for someone passionate about the entertainment industry and eager to help entertainment marketers leverage innovative products to engage a highly coveted audience.
+
+This is a global role where you will work in a dynamic environment to build and grow a fast-expanding business line at Discord. You will harness your prior experience in advertising/media/marketing spaces and bring a combination of strategic business thinking, industry relationships, product insights, and an ability to build a significant, recurring book of business with clients.
+
+What You'll Be Doing
+
+- Identify and address clients' marketing needs"
+,
+    "title": "Account Executive, Media & Entertainment",
+    "url": "https://job-boards.greenhouse.io/discord/jobs/8945798002",
+    "workplace": null,
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "discord",
+    "id": "greenhouse:discord:8927168002",
+    "leadership": false,
+    "location": "San Francisco Bay Area, Los Angeles",
+    "postedAt": "2026-11-13T15:33:44-05:00",
+    "text": 
+"Discord has a highly engaged community of millions of daily active users who use the platform for many different reasons, but there’s one thing that nearly everyone does: play video games. Discord plays a uniquely important role in the future of gaming, and we are focused on making it easier and more fun for people to hang out before, during, and after playing games.
+
+We're looking for an experienced Account Executive to join our Advertising Solutions (Quests) team to grow our mobile gaming advertising business. This is a strategic individual contributor role for a performance-minded seller who knows how performance marketers buy: you speak fluently about MMP integrations, CPI and ROAS goals, and how user acquisition teams evaluate a new channel.
+
+You'll prospect and close new partners, work with growth teams to plan and optimize campaigns, and bring what you learn back to our Product teams to shape how Discord serves performance advertisers.
+
+What You'll Be Doing
+
+- Drive new revenue: Own a $[XX]M+ annual revenue target across mobile gaming advertisers, from prospecting through negotiation and close."
+,
+    "title": "Account Executive, Mobile Gaming & Apps",
+    "url": "https://job-boards.greenhouse.io/discord/jobs/8927168002",
+    "workplace": null,
+  },
+]
+`;
+
+exports[`ashby-linear.json matches the snapshot 1`] = `
+[
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "linear",
+    "id": "ashby:linear:d3bc1ced-3ce4-4086-a050-555055dbb1ff",
+    "leadership": false,
+    "location": "Europe",
+    "postedAt": "2021-04-27T20:13:45.158+00:00",
+    "text": 
+"At Linear, we're building the product development system for teams and agents. AI is fundamentally changing how software gets built, and we’re shaping the tools this new era requires.
+
+Founded in 2019, Linear has become the platform of choice for more than 50,000 companies (including OpenAI, Coinbase, and Ramp) to plan, build, and ship their products. Today, our team is distributed across North America, Europe, and Australia, and we’re continuing to grow internationally. What unites us is relentless focus, fast execution, and a deep care for software craftsmanship.
+
+As a small team, we’re all generalists and constantly picking up new challenges. When it comes to code, we’re looking to work with experienced people who can pick a problem and solve it.  We use TypeScript and build scalable systems so we can continuously make progress on a solid foundation. We don’t expect you to have a background in everything we use, but we do expect strong JavaScript fundamentals and a background working with React and TypeScript.
+
+Location & work mode
+
+Linear is a remote-first company, with optional co-working offices in San Francisco, New York, and London. This role is open to candidates based in North America and Europe. You can work from most timezones within these regions. We value deep focus and async collaboration, with intentional moments to connect in person through team off-sites, optional co-working, and occasional travel.
+
+What you'll do"
+,
+    "title": "Senior / Staff Fullstack Engineer",
+    "url": "https://jobs.ashbyhq.com/linear/d3bc1ced-3ce4-4086-a050-555055dbb1ff",
+    "workplace": "Remote",
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "linear",
+    "id": "ashby:linear:cd5ae036-0223-427a-b038-ba16ef9dcb32",
+    "leadership": false,
+    "location": "North America",
+    "postedAt": "2021-08-18T20:48:26.891+00:00",
+    "text": 
+"At Linear, we're building the product development system for teams and agents. AI is fundamentally changing how software gets built, and we’re shaping the tools this new era requires.
+
+Founded in 2019, Linear has become the platform of choice for more than 50,000 companies (including OpenAI, Coinbase, and Ramp) to plan, build, and ship their products. Today, our team is distributed across North America, Europe, and Australia, and we’re continuing to grow internationally. What unites us is relentless focus, fast execution, and a deep care for software craftsmanship.
+
+As a small team, we’re all generalists that work across the full stack (built in Typescript end-to-end). We’re looking for experienced engineers that thrive in an environment of autonomy and individual responsibility to help us build the future of product development.
+
+Location & work mode
+
+Linear is a remote-first company, with optional co-working offices in San Francisco, New York, and London. This role is open to candidates based in the US and Europe. You can work from anywhere within those regions. We value deep focus and async collaboration, with intentional moments to connect in person through team off-sites, optional co-working, and occasional travel.
+
+What you'll do
+
+ - Build new user-facing features with everything from database models to GraphQL resolvers and UI components
+
+ - Optimize our data synchronization stack by applying better serialization protocols"
+,
+    "title": "Senior / Staff Fullstack Engineer",
+    "url": "https://jobs.ashbyhq.com/linear/cd5ae036-0223-427a-b038-ba16ef9dcb32",
+    "workplace": "Remote",
+  },
+  {
+    "comp": "$240K – $320K • Offers Equity",
+    "companyId": 1,
+    "companyName": "linear",
+    "id": "ashby:linear:12f8f208-0b9c-4569-bb3d-41c8a197029e",
+    "leadership": false,
+    "location": "North America",
+    "postedAt": "2026-03-04T02:08:44.483+00:00",
+    "text": 
+"At Linear, we're building the product development system for teams and agents. AI is fundamentally changing how software gets built, and we’re shaping the tools this new era requires.
+
+Founded in 2019, Linear has become the platform of choice for more than 50,000 companies (including OpenAI, Coinbase, and Ramp) to plan, build, and ship their products. Today, our team is distributed across North America, Europe, and Australia, and we’re continuing to grow internationally. What unites us is relentless focus, fast execution, and a deep care for software craftsmanship.
+
+As a small team, we’re all generalists that work across the full stack (built in Typescript end-to-end). We’re looking for experienced engineers that thrive in an environment of autonomy and individual responsibility to help us build the future of product development.
+
+Location & work mode
+
+Linear is a remote-first company, with optional co-working offices in San Francisco, New York, and London. This role is open to candidates based in the US and Europe. You can work from anywhere within these regions. We value deep focus and async collaboration, with intentional moments to connect in person through team off-sites, optional co-working, and occasional travel.
+
+What you'll do
+
+ - Work closely with founders and design to implement new concepts and ideas
+
+ - Build AI-powered functionality into the core of Linear
+
+ - Update our realtime collaborative content editor used across all internal surfaces"
+,
+    "title": "Senior / Staff Product Engineer",
+    "url": "https://jobs.ashbyhq.com/linear/12f8f208-0b9c-4569-bb3d-41c8a197029e",
+    "workplace": "Remote",
+  },
+]
+`;
+
+exports[`ashby-posthog.json matches the snapshot 1`] = `
+[
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "posthog",
+    "id": "ashby:posthog:db808740-242e-4a40-ad43-d41f26c049d7",
+    "leadership": false,
+    "location": "Remote",
+    "postedAt": "2026-11-06T15:25:28.875+00:00",
+    "text": 
+"ABOUT POSTHOG
+
+PostHog is your product’s context layer. It ingests and stores your analytics, errors, replays, and business data so you and your agents can query and act on it.
+
+We launched out of Y Combinator's W20 cohort https://posthog.com/handbook/story. We've since shipped more than a dozen products, including:
+
+ - A suite of analytics and observability tools, including product analytics https://posthog.com/product-analytics, replay vision https://posthog.com/replay-vision, AI observability https://posthog.com/ai-observability, and error tracking https://posthog.com/error-tracking
+
+ - PostHog MCP https://posthog.com/mcp for users and their agents to query and act on their product and business data
+
+ - Data warehouse https://posthog.com/context-warehouse/managed-warehouse so users can query product and customer data together using custom SQL insights.
+
+We are:
+
+ 1. Product-led. More than 500K organizations have installed PostHog, mostly driven by word-of-mouth. We have intensely strong product-market fit.
+
+ 2. Default alive https://paulgraham.com/aord.html. Revenue is growing incredibly quickly, and we're very efficient. We raise money to push ambition and grow faster, not to keep the lights on.
+
+ 3. Well-funded. We've raised more than $180m from some of the world's top investors. We're set up for a long, ambitious journey."
+,
+    "title": "Technical Support Engineer",
+    "url": "https://jobs.ashbyhq.com/PostHog/db808740-242e-4a40-ad43-d41f26c049d7",
+    "workplace": "Remote",
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "posthog",
+    "id": "ashby:posthog:0be1b52c-2401-4ae2-b7fc-5d018c1ff96f",
+    "leadership": false,
+    "location": "Remote (EMEA)",
+    "postedAt": "2026-09-18T08:41:19.683+00:00",
+    "text": 
+"ABOUT POSTHOG
+
+PostHog is your product’s context layer. It ingests and stores your analytics, errors, replays, and business data so you and your agents can query and act on it.
+
+We launched out of Y Combinator's W20 cohort https://posthog.com/handbook/story. We've since shipped more than a dozen products, including:
+
+ - A suite of analytics and observability tools, including product analytics https://posthog.com/product-analytics, replay vision https://posthog.com/replay-vision, AI observability https://posthog.com/ai-observability, and error tracking https://posthog.com/error-tracking
+
+ - PostHog MCP https://posthog.com/mcp for users and their agents to query and act on their product and business data
+
+ - Data warehouse https://posthog.com/context-warehouse/managed-warehouse so users can query product and customer data together using custom SQL insights.
+
+We are:
+
+ 1. Product-led. More than 500K organizations have installed PostHog, mostly driven by word-of-mouth. We have intensely strong product-market fit.
+
+ 2. Default alive https://paulgraham.com/aord.html. Revenue is growing incredibly quickly, and we're very efficient. We raise money to push ambition and grow faster, not to keep the lights on.
+
+ 3. Well-funded. We've raised more than $180m from some of the world's top investors. We're set up for a long, ambitious journey."
+,
+    "title": "Technical Customer Success Manager - EMEA",
+    "url": "https://jobs.ashbyhq.com/PostHog/0be1b52c-2401-4ae2-b7fc-5d018c1ff96f",
+    "workplace": "Remote",
+  },
+]
+`;
+
+exports[`lever-palantir.json matches the snapshot 1`] = `
+[
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "palantir",
+    "id": "lever:palantir:3c84af24-b7aa-483e-b2c3-e1d83494fe15",
+    "leadership": false,
+    "location": "New York, NY",
+    "postedAt": "2022-11-08T23:58:24.865Z",
+    "text": 
+"A World-Changing Company
+ 
+Palantir builds the world’s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.
+
+
+The Role
+ 
+Are you passionate about engineering quality, efficiency, and increasing the impact of engineers around you?
+ 
+Software Engineers at Palantir build software at scale to transform how organizations globally use data. As a Software Engineer on Developer Productivity, you’ll identify, develop, and drive investments to improve the velocity and quality of our engineering, as well as bolster the happiness and productivity of other developers.
+ 
+
+
+Technologies We Use
+- A variety of languages, including Java, Go, and TypeScript
+
+- Open-source databases like Cassandra, Lucene, Elasticsearch
+
+- Open-source libraries/frameworks like GraphQL, Undertow, Jackson, and Log4j
+
+- Industry-standard build tooling, including Gradle, Webpack, CircleCI, and GitHub
+
+What We Value
+- Expertise and depth of understanding of a technology or problem space. Embracing, centralizing, and abstracting complexity away from our users in order to expose simple, powerful APIs for consumers that solve otherwise incredibly complex technical problems.
+
+- Ability to understand how technical decisions impact individuals who will use what you’re building and drive to super-power those people.
+
+- Empathy for developer and operator workflows and productivity.
+
+- Awareness of recent industry practices and open source advancements.
+
+- Active US Security clearance, or eligibility and willingness to obtain a US Security clearance is beneficial but not necessary.
+
+What We Require
+- 2+ years of software engineering experience, preferably in fields such as Computer Science, Mathematics, Software Engineering, Physics
+
+- Strong coding skills with demonstrated proficiency in programming languages, such as Java, C++, Python, JavaScript/TypeScript, or similar languages
+
+- Great problem solving skills with ability to dive into and navigate existing complex systems
+
+- Familiarity with data structures, storage systems, cloud infrastructure, and other technical tools
+
+- Strong written and verbal communication skills
+
+Salary
+ 
+The estimated salary range for this position is estimated to be $135,000 - $200,000/year. Total compensation for this position may also include Restricted Stock units, sign-on bonus and other potential future incentives. Further note that total compensation for this position will be determined by each individual’s relevant qualifications, work experience, skills, and other factors. This estimate excludes the value of any potential sign-on bonus; the value of any benefits offered; and the potential future value of any long-term incentives.
+
+
+Our benefits aim to promote health and wellbeing across all areas of Palantirians’ lives. We work to continuously improve our offerings and listen to our community as we design and update them. The list below details our available benefits and some of the perks that can be enjoyed as an employee of Palantir Technologies.
+ 
+Benefits
+ 
+•  Employees (and their eligible dependents) can enroll in medical, dental, and vision insurance as well as voluntary life insurance
+•  Employees are automatically covered by Palantir’s basic life, AD&D and disability insurance
+•  Commuter benefits
+•  Relocation assistance
+•  Take what you need paid time off, not accrual based
+•  2 weeks paid time off built into the end of each year (subject to team and business needs)
+•  10 paid holidays throughout the calendar year
+•  Supportive leave of absence program including time off for military service and medical events"
+,
+    "title": "Software Engineer - Developer Productivity",
+    "url": "https://jobs.lever.co/palantir/3c84af24-b7aa-483e-b2c3-e1d83494fe15",
+    "workplace": "hybrid",
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "palantir",
+    "id": "lever:palantir:71ed917e-850a-484b-9454-fa66bdf24540",
+    "leadership": false,
+    "location": "New York, NY",
+    "postedAt": "2024-02-23T19:19:45.252Z",
+    "text": 
+"A World-Changing Company
+ 
+Palantir builds the world’s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.
+
+
+The Role
+ 
+Are you passionate about engineering quality, efficiency, and increasing the impact of engineers around you?
+ 
+Software Engineers at Palantir build software that transforms how the world’s most important organizations use data. As an engineer focused on Frontend Developer Productivity, you’ll work within our Frontend Infrastructure group to identify, develop, and drive investments to improve the velocity and quality of our engineering.
+ 
+Our frontend infrastructure group covers our entire frontend development stack, from the developer experience in the IDE to the final user experience in the browser. Across the group, we are responsible for developing and maintaining:
+ 
+• The build and CI system for a large frontend monorepo with millions of lines of code and hundreds of active developers.
+• Core infrastructure required to develop and serve our frontends, including feature flags, internationalization, and commit previews.
+• A GraphQL API for declarative data loading, spanning many underlying services.
+• Blueprint, the open source UI framework used by all of Palantir's applications and thousands of developers around the world.
+
+
+Core Responsibilities
+- Design tools and infrastructure that make it easy for developers to build performant applications.
+
+- Identify the most pressing issues affecting our frontend developers and advocate for potential solutions.
+
+- Extend our Gradle-based build tooling to decrease build times even as the size of our monorepo increases.
+
+- Provide support for other developers by answering questions on Slack, documenting common dev workflows and issues, or giving internal tech talks.
+
+Technologies We Use
+- A variety of programming languages, including TypeScript, SCSS, and Java.
+
+- Open-source libraries and frameworks like React and GraphQL.
+
+- Industry-standard build tooling, including Gradle, Webpack, CircleCI, and GitHub.
+
+What We Value
+- Passion for helping other developers build better applications.
+
+- Empathy for the impact your changes will have on the workflows and productivity of developers and end users.
+
+- Demonstrated ability to design solutions that balance complexity and ongoing maintenance cost against value to the developer and end user.
+
+- Eagerness to delve into the source code of open-source libraries (such Webpack or Chromium) to truly understand how they work or to debug an issue.
+
+- Staying up-to-date with recent industry practices and advancements in open-source technology.
+
+- In-depth knowledge of web technologies and/or build systems is preferred, but not required.
+
+What We Require
+- 2+ years of software engineering experience.
+
+- Strong coding skills, with demonstrated proficiency in JavaScript/TypeScript, Java, C++, Python, or another similar programming language.
+
+- Great problem solving skills with the ability to navigate complex systems.
+
+- Familiarity with data structures, distributed systems, and other technical tools.
+
+- Strong written and verbal communication skills.
+
+Salary
+ 
+The estimated salary range for this position is estimated to be $135,000 - $200,000/year. Total compensation for this position may also include Restricted Stock units, sign-on bonus and other potential future incentives. Further note that total compensation for this position will be determined by each individual’s relevant qualifications, work experience, skills, and other factors. This estimate excludes the value of any potential sign-on bonus; the value of any benefits offered; and the potential future value of any long-term incentives.
+
+
+Our benefits aim to promote health and wellbeing across all areas of Palantirians’ lives. We work to continuously improve our offerings and listen to our community as we design and update them. The list below details our available benefits and some of the perks that can be enjoyed as an employee of Palantir Technologies.
+ 
+Benefits
+ 
+•  Employees (and their eligible dependents) can enroll in medical, dental, and vision insurance as well as voluntary life insurance
+•  Employees are automatically covered by Palantir’s basic life, AD&D and disability insurance
+•  Commuter benefits
+•  Relocation assistance
+•  Take what you need paid time off, not accrual based
+•  2 weeks paid time off built into the end of each year (subject to team and business needs)
+•  10 paid holidays throughout the calendar year
+•  Supportive leave of absence program including time off for military service and medical events"
+,
+    "title": "Software Engineer - Frontend Developer Productivity",
+    "url": "https://jobs.lever.co/palantir/71ed917e-850a-484b-9454-fa66bdf24540",
+    "workplace": "hybrid",
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "palantir",
+    "id": "lever:palantir:6ed76ce8-4156-4b60-b120-403538bd66cd",
+    "leadership": false,
+    "location": "Singapore, Singapore",
+    "postedAt": "2026-08-11T17:38:11.368Z",
+    "text": 
+"A World-Changing Company
+ 
+Palantir builds the world’s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.
+
+
+The Role
+ 
+Our team of Administrative Business Partners does more than just support our leaders: we're the backbone of the busiest people at Palantir. We build positive relationships with the people we support and anticipate their needs without being asked. Our passion for helping others makes us an invaluable resource at Palantir!
+
+As an Administrative Business Partner, you will be handling a variety of professional responsibilities, including calendaring, travel, and expenses. You are very organized and thrive off of enabling the people we support to be as productive and impactful as possible. You'll demonstrate your excellent communication skills, and exercise tact and diplomacy in helping to manage relationships with internal and external senior team members at Palantir. In this role you'll also demonstrate good judgment and critical thinking by understanding competing priorities and actioning accordingly.
+
+
+Administrative Business Partner (Foundry)
+- Provide administrative support to a portfolio of individuals/teams across the business.
+
+- Handle sophisticated calendars in a fast-paced environment, and prioritize commitments to enhance time and productivity.
+
+- Book travel arrangements (domestic and international).
+
+- Track and process expense reports.
+
+- Help plan, support, and complete office events and external gatherings.
+
+- Work both autonomously and in collaboration with teammates, colleagues, and external contacts.
+
+What We Value
+- Ability to adjust quickly, anticipate needs, and implement autonomously, with strong attention to detail.
+
+- Ability to interact with a wide range of teams internally and externally with thoughtfulness and tact.
+
+- High level of integrity, confidentiality, and discretion in both internal and external interactions.
+
+What We Require
+- At least three years of previous administrative or personal support experience, preferably in a fast-paced environment.
+
+- Excellent digital literacy, including proficiency with Microsoft products (Outlook, Excel, Word, PowerPoint, etc.).
+
+- Experience with scheduling sophisticated international and domestic travel itineraries.
+
+- Familiarity with travel booking and expense reporting software.
+
+Palantir is particularly interested in applicants who have a current right to work in Singapore, and we encourage Singapore citizens to apply.
+
+
+Life at Palantir
+ 
+We want every Palantirian to achieve their best outcomes, that’s why we celebrate individuals’ strengths, skills, and interests, from your first interview to your longterm growth, rather than rely on traditional career ladders. Paying attention to the needs of our community enables us to optimize our opportunities to grow and helps ensure many pathways to success at Palantir. Promoting health and well-being across all areas of Palantirians’ lives is just one of the ways we’re investing in our community. Learn more at Life at Palantir and note that our offerings may vary by region.
+ 
+In keeping consistent with Palantir’s values and culture, we believe employees are “better together” and in-person work affords the opportunity for more creative outcomes. Therefore, we encourage employees to work from our offices to foster connectivity and innovation. Many teams do offer hybrid options (WFH a day or two a week), allowing our employees to strike the right trade-off for their personal productivity. Based on business need, there are a few roles that allow for “Remote” work on an exceptional basis. If you are applying for one of these roles, you must work from the city and or country in which you are employed. If the posting is specified as Onsite, you are required to work from an office."
+,
+    "title": "Administrative Business Partner",
+    "url": "https://jobs.lever.co/palantir/6ed76ce8-4156-4b60-b120-403538bd66cd",
+    "workplace": "hybrid",
+  },
+  {
+    "comp": null,
+    "companyId": 1,
+    "companyName": "palantir",
+    "id": "lever:palantir:ac978161-6f46-4f6b-ad9e-a258e642751c",
+    "leadership": false,
+    "location": "London, United Kingdom",
+    "postedAt": "2024-03-25T21:50:16.463Z",
+    "text": 
+"A World-Changing Company
+ 
+Palantir builds the world’s leading software for data-driven decisions and operations. By bringing the right data to the people who need it, our platforms empower our partners to develop lifesaving drugs, forecast supply chain disruptions, locate missing children, and more.
+
+
+The Role
+ 
+Our team of Administrative Business Partners does more than just support our leaders: we're the backbone of the busiest people at Palantir. We build positive relationships with the people we support and anticipate their needs without being asked. Our passion for helping others makes us an invaluable resource at Palantir!
+
+As an Administrative Business Partner, you will be handling a variety of professional responsibilities, including calendaring, travel, and expenses. You are very organized and thrive off of enabling the people we support to be as productive and impactful as possible. You'll demonstrate your excellent communication skills, and exercise tact and diplomacy in helping to manage relationships with internal and external senior team members at Palantir. In this role you'll also demonstrate good judgment and critical thinking by understanding competing priorities and actioning accordingly.
+
+
+Administrative Business Partner (Foundry)
+- Provide administrative support to a portfolio of individuals/teams across the business.
+
+- Handle sophisticated calendars in a fast-paced environment, and prioritize commitments to enhance time and productivity.
+
+- Book travel arrangements (domestic and international).
+
+- Track and process expense reports.
+
+- Help plan, support, and complete office events and external gatherings.
+
+- Work both autonomously and in collaboration with teammates, colleagues, and external contacts.
+
+What We Value
+- Ability to adjust quickly, anticipate needs, and implement autonomously, with strong attention to detail.
+
+- Ability to interact with a wide range of teams internally and externally with thoughtfulness and tact.
+
+- High level of integrity, confidentiality, and discretion in both internal and external interactions.
+
+What We Require
+- At least three years of previous administrative or personal support experience, preferably in a fast-paced environment.
+
+- Excellent digital literacy, including proficiency with Microsoft products (Outlook, Excel, Word, PowerPoint, etc.).
+
+- Experience with scheduling sophisticated international and domestic travel itineraries.
+
+- Familiarity with travel booking and expense reporting software.
+
+Life at Palantir
+ 
+We want every Palantirian to achieve their best outcomes, that’s why we celebrate individuals’ strengths, skills, and interests, from your first interview to your longterm growth, rather than rely on traditional career ladders. Paying attention to the needs of our community enables us to optimize our opportunities to grow and helps ensure many pathways to success at Palantir. Promoting health and well-being across all areas of Palantirians’ lives is just one of the ways we’re investing in our community. Learn more at Life at Palantir and note that our offerings may vary by region.
+ 
+In keeping consistent with Palantir’s values and culture, we believe employees are “better together” and in-person work affords the opportunity for more creative outcomes. Therefore, we encourage employees to work from our offices to foster connectivity and innovation. Many teams do offer hybrid options (WFH a day or two a week), allowing our employees to strike the right trade-off for their personal productivity. Based on business need, there are a few roles that allow for “Remote” work on an exceptional basis. If you are applying for one of these roles, you must work from the city and or country in which you are employed. If the posting is specified as Onsite, you are required to work from an office."
+,
+    "title": "Administrative Business Partner",
+    "url": "https://jobs.lever.co/palantir/ac978161-6f46-4f6b-ad9e-a258e642751c",
+    "workplace": "onsite",
+  },
+]
+`;
+
+exports[`LastRound directory parses rows, including quoted names with commas 1`] = `
+[
+  {
+    "ats": "ashby",
+    "name": "0g Labs",
+    "slug": "0g",
+  },
+  {
+    "ats": "ashby",
+    "name": "0x",
+    "slug": "0x",
+  },
+  {
+    "ats": "ashby",
+    "name": "10x Team",
+    "slug": "10xteam",
+  },
+  {
+    "ats": "ashby",
+    "name": "115 Ventures LLC",
+    "slug": "115ventures",
+  },
+  {
+    "ats": "ashby",
+    "name": "1mind",
+    "slug": "1mind",
+  },
+  {
+    "ats": "ashby",
+    "name": "1Password",
+    "slug": "1password",
+  },
+  {
+    "ats": "ashby",
+    "name": "1X",
+    "slug": "1x",
+  },
+  {
+    "ats": "ashby",
+    "name": "30 Minutes to President's Club",
+    "slug": "30mpc",
+  },
+  {
+    "ats": "ashby",
+    "name": "3Commas",
+    "slug": "3commas",
+  },
+  {
+    "ats": "ashby",
+    "name": "3E",
+    "slug": "3e",
+  },
+  {
+    "ats": "ashby",
+    "name": "3i Members",
+    "slug": "3imembers",
+  },
+  {
+    "ats": "ashby",
+    "name": "3Y Health",
+    "slug": "3y-health",
+  },
+  {
+    "ats": "ashby",
+    "name": "80,000 Hours",
+    "slug": "80000hours",
+  },
+  {
+    "ats": "ashby",
+    "name": "8Fleet Inc.",
+    "slug": "8fleet-inc",
+  },
+  {
+    "ats": "ashby",
+    "name": "9amHealth",
+    "slug": "join9am",
+  },
+  {
+    "ats": "ashby",
+    "name": "Agresta, Storms & O’Leary, PC",
+    "slug": "aso-careers",
+  },
+  {
+    "ats": "ashby",
+    "name": "Alden Labs, Inc.",
+    "slug": "alden",
+  },
+]
+`;

@@ -1,10 +1,23 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
+import { LEVELS, STAGES } from './profile.ts';
 import { normalizeForMatch } from './text.ts';
 import type { Posting } from './types.ts';
 
 export const MODEL = process.env.EXTRACT_MODEL ?? 'claude-opus-5-5';
+
+/** The model answered but gave nothing usable (refusal, truncation, unparseable). Retrying the same text won't help. */
+export class ExtractionRejected extends Error {}
+
+/**
+ * Whether a failed extraction would fail the same way on the same posting text: a rejection, or a request the API
+ * refuses as invalid. Rate limits, overloads, network errors, and credential problems are worth retrying next run.
+ */
+export function isPermanentFailure(err: unknown): boolean {
+  if (err instanceof ExtractionRejected) return true;
+  return err instanceof Anthropic.APIError && (err.status === 400 || err.status === 413 || err.status === 422);
+}
 
 /**
  * Facts that decide fit, each with the exact sentence it came from. Profile-independent,
@@ -16,14 +29,13 @@ const Requirement = z.enum(['required', 'preferred', 'not_stated']);
 export const Extraction = z.object({
   is_software_engineering_leadership: z.boolean(),
   function_quote: Quote,
-  level: z.enum(['em', 'senior_em', 'director', 'senior_director', 'head', 'vp', 'svp', 'cto', 'other']),
+  level: z.enum(LEVELS),
   leadership_years: z.object({ min: z.number().nullable(), requirement: Requirement, quote: Quote }),
   total_years: z.object({ min: z.number().nullable(), quote: Quote }),
   manages_managers: z.object({ requirement: Requirement, quote: Quote }),
   required_certifications: z.array(z.object({ name: z.string(), quote: z.string() })),
   core_stack: z.array(z.string()),
   deliverable_centers_on_stack: z.boolean(),
-  main_deliverable: z.string(),
   deliverable_quote: Quote,
   remote: z.object({
     type: z.enum(['fully_remote', 'remote_with_travel', 'hybrid', 'onsite', 'unclear']),
@@ -36,10 +48,11 @@ export const Extraction = z.object({
     currency: z.string().nullable(),
     quote: Quote,
   }),
-  company_stage: z.enum(['early', 'growth', 'late', 'public', 'unknown']),
+  company_stage: z.enum(STAGES),
   stage_quote: Quote,
-  niche_fit: z.boolean(),
-  niche_quote: Quote,
+  domain: z.string().nullable(),
+  ai_product: z.boolean(),
+  domain_quote: Quote,
   employment_type: z.object({
     type: z.enum(['full_time', 'contract', 'fractional', 'part_time', 'unclear']),
     quote: Quote,
@@ -81,7 +94,8 @@ Field guidance:
 - remote.type: judge from the text, not the location tag. A posting tagged remote whose text requires office days is hybrid. Remote with occasional travel is remote_with_travel. countries: where the hire may live, if stated.
 - comp: base salary range if stated, in whole currency units per year.
 - company_stage: early (seed to Series A, or under ~50 people), growth (Series B to D), late (late private), public. unknown if not stated.
-- niche_fit: true when the product is AI used in regulated or high-stakes professional work where professionals must trust and verify answers (legal, insurance, finance, healthcare, compliance).
+- domain: the industry or field the product serves, in a few words (e.g. "commercial insurance underwriting", "legal research", "developer tools"). null if unclear.
+- ai_product: true when the product itself is built on AI or machine learning (not when AI is only used internally or mentioned in passing).
 - employment_type: full_time unless the posting says contract, fractional, interim, or part-time.
 - travel_percent.max: the most travel stated, as a percent (e.g. "up to 25% travel" is 25). null if not stated.
 - org_size.engineers_led: how many engineers the role leads, directly or through managers, if stated (e.g. "an org of 60 engineers" is 60).
@@ -103,9 +117,9 @@ export async function extract(p: Posting): Promise<Extraction> {
     system: SYSTEM,
     messages: [{ role: 'user', content: postingPrompt(p) }],
   });
-  if (response.stop_reason === 'refusal') throw new Error(`refused: ${p.id}`);
-  if (response.stop_reason === 'max_tokens') throw new Error(`truncated: ${p.id}`);
-  if (!response.parsed_output) throw new Error(`unparsed: ${p.id}`);
+  if (response.stop_reason === 'refusal') throw new ExtractionRejected(`refused: ${p.id}`);
+  if (response.stop_reason === 'max_tokens') throw new ExtractionRejected(`truncated: ${p.id}`);
+  if (!response.parsed_output) throw new ExtractionRejected(`unparsed: ${p.id}`);
   return response.parsed_output;
 }
 

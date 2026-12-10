@@ -37,14 +37,14 @@ const base: Extraction = {
   required_certifications: [],
   core_stack: [],
   deliverable_centers_on_stack: false,
-  main_deliverable: 'Lead the team',
   deliverable_quote: null,
   remote: { type: 'fully_remote', countries: [], quote: null },
   comp: { min: null, max: null, currency: null, quote: null },
   company_stage: 'unknown',
   stage_quote: null,
-  niche_fit: false,
-  niche_quote: null,
+  domain: null,
+  ai_product: false,
+  domain_quote: null,
   employment_type: { type: 'full_time', quote: null },
   travel_percent: { max: null, quote: null },
   org_size: { engineers_led: null, bucket: 'unknown', quote: null },
@@ -66,8 +66,9 @@ describe('screen', () => {
       ex({
         leadership_years: { min: 4, requirement: 'required', quote: 'You have 4+ years managing engineering teams.' },
         remote: { type: 'fully_remote', countries: ['US', 'Canada'], quote: 'This role is open to candidates in the US or Canada.' },
-        niche_fit: true,
-        niche_quote: 'We build AI systems for insurance underwriting.',
+        domain: 'insurance underwriting',
+        ai_product: true,
+        domain_quote: 'We build AI systems for insurance underwriting.',
       }),
       p,
       reader,
@@ -253,5 +254,54 @@ describe('screen', () => {
     const p = posting('You’ll   lead a team of 8–12 engineers.');
     const s = screen(ex({ leadership_years: { min: 3, requirement: 'required', quote: "You'll lead a team of 8-12 engineers." } }), p, reader);
     expect(s.reasons[0].verified).toBe(true);
+  });
+});
+
+describe('screen follows the reader profile', () => {
+  test('leadership-years thresholds move with the reader’s own years', () => {
+    const p = posting('8+ years leading engineering teams.');
+    const e = ex({ leadership_years: { min: 8, requirement: 'required', quote: '8+ years leading engineering teams.' } });
+    expect(screen(e, p, reader).verdict).toBe('fail'); // 4 years: 8 is more than 3.5 past
+    expect(screen(e, p, { ...reader, leadershipYears: 5 }).verdict).toBe('stretch');
+    expect(screen(e, p, { ...reader, leadershipYears: 7 }).verdict).toBe('pass');
+  });
+
+  test('countries come from the profile; "anywhere" always counts', () => {
+    const p = posting('Remote, Canada only.\nRemote, work from anywhere.');
+    const canada = ex({ remote: { type: 'fully_remote', countries: ['Canada'], quote: 'Remote, Canada only.' } });
+    expect(screen(canada, p, reader).verdict).toBe('fail');
+    expect(screen(canada, p, { ...reader, countries: ['Canada'] }).verdict).toBe('pass');
+    const anywhere = ex({ remote: { type: 'fully_remote', countries: ['Anywhere'], quote: 'Remote, work from anywhere.' } });
+    expect(screen(anywhere, p, { ...reader, countries: ['Canada'] }).verdict).toBe('pass');
+  });
+
+  test('"US or Canada" passes for a US reader (whole-word match on "US")', () => {
+    const p = posting('Open to candidates in the US or Canada.');
+    const e = ex({ remote: { type: 'fully_remote', countries: ['US or Canada'], quote: 'Open to candidates in the US or Canada.' } });
+    expect(screen(e, p, reader).verdict).toBe('pass');
+  });
+
+  test('a rejected level fails, quoting the title (before, a null quote dropped SVP to stretch)', () => {
+    const p = posting('Lead our engineering organization.', { title: 'SVP, Engineering' });
+    const s = screen(ex({ level: 'svp' }), p, reader);
+    expect(s.verdict).toBe('fail');
+    expect(s.reasons.find((r) => r.rule === 'level × stage')).toMatchObject({ outcome: 'fail', verified: true });
+  });
+
+  test('executive stages come from the profile', () => {
+    const p = posting('We just raised our Series C.');
+    const e = ex({ level: 'vp', company_stage: 'growth', stage_quote: 'We just raised our Series C.' });
+    expect(screen(e, p, reader).verdict).toBe('stretch');
+    expect(screen(e, p, { ...reader, executiveStages: { pass: ['early', 'growth'], stretch: [] } }).verdict).toBe('pass');
+    expect(screen(e, p, { ...reader, executiveStages: { pass: ['early'], stretch: [] } }).verdict).toBe('fail');
+  });
+
+  test('a niche ranks higher; with nicheAiOnly, only when the product is AI', () => {
+    const p = posting('We build software for insurance carriers.');
+    const plain = screen(ex({}), p, reader).score;
+    const nonAi = ex({ domain: 'insurance software', ai_product: false, domain_quote: 'We build software for insurance carriers.' });
+    expect(screen(nonAi, p, reader).score).toBe(plain);
+    expect(screen(nonAi, p, { ...reader, nicheAiOnly: false }).score).toBeGreaterThan(plain);
+    expect(screen({ ...nonAi, ai_product: true }, p, reader).score).toBeGreaterThan(plain);
   });
 });

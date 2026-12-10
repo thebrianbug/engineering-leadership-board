@@ -20,11 +20,15 @@ export interface Screen {
   score: number;
 }
 
-/** Leadership-years thresholds: required years ≤ 5 pass, up to 7 stretch, 8+ fail. */
-const LEADERSHIP_PASS_MAX = 5;
-const LEADERSHIP_STRETCH_MAX = 7;
+/**
+ * How far past the reader's own leadership years a posting may ask. Postings routinely ask for more
+ * than they need, so asking up to 1.5 years more still passes, and up to 3.5 more is a stretch.
+ */
+const LEADERSHIP_PASS_MARGIN = 1.5;
+const LEADERSHIP_STRETCH_MARGIN = 3.5;
 
-const COUNTRY_OK = /\b(us|usa|u\.s\.|united states|north america|americas|anywhere|worldwide|global)\b/i;
+/** Posting countries that mean "hire from anywhere". */
+const ANYWHERE = ['anywhere', 'worldwide', 'global'];
 
 function wordMatch(haystack: string, word: string): boolean {
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -51,9 +55,9 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
   const ly = e.leadership_years;
   if (ly.min !== null && ly.requirement !== 'not_stated') {
     const required = ly.requirement === 'required';
-    if (ly.min <= LEADERSHIP_PASS_MAX) {
+    if (ly.min <= profile.leadershipYears + LEADERSHIP_PASS_MARGIN) {
       add('leadership years', 'pass', `${ly.min}+ years leading (${ly.requirement})`, ly.quote);
-    } else if (ly.min <= LEADERSHIP_STRETCH_MAX || !required) {
+    } else if (ly.min <= profile.leadershipYears + LEADERSHIP_STRETCH_MARGIN || !required) {
       add('leadership years', 'stretch', `${ly.min}+ years leading (${ly.requirement})`, ly.quote);
     } else {
       add('leadership years', 'fail', `${ly.min}+ years leading, required`, ly.quote);
@@ -93,20 +97,25 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
     } else {
       add('remote', 'pass', r.type === 'fully_remote' ? 'Fully remote' : 'Remote with travel', r.quote);
     }
-    if (r.countries.length > 0 && !r.countries.some((c) => COUNTRY_OK.test(c))) {
+    const hireable = [...profile.countries, ...ANYWHERE];
+    if (r.countries.length > 0 && !r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
       add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
     }
   }
 
-  const executive = e.level === 'head' || e.level === 'vp' || e.level === 'cto';
-  if (e.level === 'svp') {
-    add('level × stage', 'fail', 'SVP', null);
+  const executive = e.level === 'head' || e.level === 'vp' || e.level === 'svp' || e.level === 'cto';
+  if (profile.rejectedLevels.includes(e.level)) {
+    // The level comes from the title, so the title is the quote (a null quote would drop the fail to stretch).
+    add('level × stage', 'fail', `Level: ${e.level}`, p.title);
   } else if (executive) {
     const stage = e.company_stage;
-    if (stage === 'early') add('level × stage', 'pass', `${e.level} at an early-stage company`, e.stage_quote);
-    else if (stage === 'growth' || stage === 'unknown')
-      add('level × stage', 'stretch', `${e.level} at a ${stage === 'unknown' ? 'company of unknown stage' : 'growth-stage company'}`, e.stage_quote);
-    else add('level × stage', 'fail', `${e.level} at a ${stage} company`, e.stage_quote);
+    const where = stage === 'unknown' ? 'a company of unknown stage' : `a ${stage}-stage company`;
+    const outcome: Outcome = profile.executiveStages.pass.includes(stage)
+      ? 'pass'
+      : profile.executiveStages.stretch.includes(stage)
+        ? 'stretch'
+        : 'fail';
+    add('level × stage', outcome, `${e.level} at ${where}`, e.stage_quote);
   } else if (e.level === 'other') {
     add('level × stage', 'stretch', 'Level unclear', null);
   }
@@ -155,9 +164,11 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
       : 'pass';
 
   let score = verdict === 'pass' ? 2 : verdict === 'stretch' ? 1 : 0;
-  if (e.niche_fit) {
+  const niche = e.domain && profile.niches.find((n) => wordMatch(e.domain!, n));
+  if (niche && (e.ai_product || !profile.nicheAiOnly)) {
     score += 1;
-    reasons.push({ rule: 'niche', outcome: 'pass', note: 'AI in regulated, high-stakes work', quote: e.niche_quote, verified: quoteVerified(e.niche_quote, p) });
+    const note = `${e.ai_product ? 'AI for ' : ''}${e.domain}`;
+    reasons.push({ rule: 'niche', outcome: 'pass', note, quote: e.domain_quote, verified: quoteVerified(e.domain_quote, p) });
   }
   if (e.comp.max !== null && e.comp.max >= profile.targetComp) score += 0.5;
   const language = e.languages_plus.find((l) => profile.languages.some((k) => wordMatch(l.language, k)));

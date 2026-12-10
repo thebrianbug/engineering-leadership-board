@@ -7,34 +7,37 @@
  *   --max-extract=N  cap AI calls this run (default 100), the cost brake
  *   --no-extract     fetch and store only
  *   --no-email       write the digest to out/ instead of sending
- *   --full-time-only fail contract, fractional, and part-time roles (otherwise they're only labeled)
- *   --org-size-max=SIZE  team | multi-team | org: anything bigger becomes a stretch (otherwise org size is only labeled)
+ *
+ * Screen settings (full-time only, org size, pay floor, ...) live in config/profile.json.
  */
+import { parseArgs } from 'node:util';
 import { sql } from './db.ts';
 import { renderDigest, sendDigest, type DigestItem } from './digest.ts';
-import { extract, MODEL, type Extraction } from './extract.ts';
-import { loadProfile, ORG_SIZES, type OrgSize, type Profile } from './profile.ts';
+import { extract, isPermanentFailure, MODEL, type Extraction } from './extract.ts';
+import { loadProfile } from './profile.ts';
 import { screen, type Reason } from './screen.ts';
 import { BoardGoneError, fetchBoard, mapLimit } from './sources.ts';
 import { sha256 } from './text.ts';
 import { isLeadershipTitle, obviouslyNotRemote } from './titles.ts';
 import type { Company, Posting } from './types.ts';
 
-const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}`))?.split('=')[1];
-const flag = (name: string) => process.argv.includes(`--${name}`);
-
-const companyLimit = arg('companies') ? Number(arg('companies')) : null;
-const maxExtract = Number(arg('max-extract') ?? 100);
-const today = new Date().toISOString().slice(0, 10);
-const orgSizeArg = arg('org-size-max')?.replace(/-/g, '_');
-if (orgSizeArg && !(orgSizeArg in ORG_SIZES)) {
-  throw new Error(`--org-size-max must be one of: team, multi-team, org, large-org (got ${arg('org-size-max')})`);
-}
-const profile: Profile = {
-  ...loadProfile(),
-  ...(flag('full-time-only') && { fullTimeOnly: true }),
-  ...(orgSizeArg && { orgSizeMax: orgSizeArg as OrgSize }),
+const { values: opts } = parseArgs({
+  options: {
+    companies: { type: 'string' },
+    'max-extract': { type: 'string', default: '100' },
+    'no-extract': { type: 'boolean', default: false },
+    'no-email': { type: 'boolean', default: false },
+  },
+});
+const positiveInt = (name: string, v: string) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`--${name} must be a whole number (got ${v})`);
+  return n;
 };
+const companyLimit = opts.companies === undefined ? null : positiveInt('companies', opts.companies);
+const maxExtract = positiveInt('max-extract', opts['max-extract']);
+const today = new Date().toISOString().slice(0, 10);
+const profile = loadProfile();
 // 1. Fetch
 const companies = (
   (await sql`
@@ -124,7 +127,7 @@ const toPosting = (r: Row): Posting => ({
   postedAt: r.posted_at,
 });
 
-if (!flag('no-extract')) {
+if (!opts['no-extract']) {
   const pending: Row[] = await sql`
     select p.*, c.name as company_name from postings p join companies c on c.id = p.company_id
     where p.closed_on is null and p.skipped_reason is null and p.extraction_hash is distinct from p.text_hash
@@ -141,10 +144,13 @@ if (!flag('no-extract')) {
         where id = ${r.id}`;
     } catch (err) {
       failed++;
-      // Mark as attempted so an unchanged posting isn't retried (and billed) every day.
-      await sql`
-        update postings set extract_error = ${String(err)}, extraction_hash = ${r.text_hash}
-        where id = ${r.id}`;
+      // Permanent failures are marked as attempted so the same text isn't paid for again; anything else leaves
+      // extraction_hash alone and the next run retries it.
+      if (isPermanentFailure(err)) {
+        await sql`update postings set extract_error = ${String(err)}, extraction_hash = ${r.text_hash} where id = ${r.id}`;
+      } else {
+        await sql`update postings set extract_error = ${String(err)} where id = ${r.id}`;
+      }
     }
   });
   if (failed) console.log(`${failed} extractions failed (see postings.extract_error)`);
@@ -181,7 +187,7 @@ if (fresh.length) {
     score: r.score,
   }));
   const { subject, html } = renderDigest(items, today);
-  const sent = !flag('no-email') && (await sendDigest(subject, html));
+  const sent = !opts['no-email'] && (await sendDigest(subject, html));
   if (sent) {
     await sql`update postings set emailed_on = current_date where id in ${sql(fresh.map((r) => r.id))}`;
     console.log(`emailed: ${subject}`);

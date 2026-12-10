@@ -1,9 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import type { Extraction } from '../src/extract.ts';
-import { orgSizeFromCount } from '../src/profile.ts';
-import { screen } from '../src/screen.ts';
+import type { Extraction } from '../src/extraction.ts';
+import { postingOffices } from '../src/geo.ts';
+import { verifiedQuotes } from '../src/match.ts';
+import { orgSizeFromCount, type Profile } from '../src/profile.ts';
+import { screen as screenRole } from '../src/screen.ts';
 import type { Posting } from '../src/types.ts';
 import { reader } from './reader.ts';
+
+/** Screens the way the board does: the pipeline lists the verified quotes and places the offices; the screen uses both. */
+function screen(e: Extraction, p: Posting, profile: Profile, now?: Date) {
+  const verified = new Set(verifiedQuotes(e, p));
+  const offices = postingOffices(p.location, e.remote.office_cities, p.text);
+  return screenRole(e, { ...p, offices }, profile, (q) => q !== null && verified.has(q), now);
+}
 
 /**
  * Hand-written fixtures modeled on real postings judged by hand on 2026-12-09, screened with the example profile.
@@ -31,13 +40,12 @@ const base: Extraction = {
   function_quote: null,
   level: 'director',
   leadership_years: { min: null, requirement: 'not_stated', quote: null },
-  total_years: { min: null, quote: null },
   manages_managers: { requirement: 'not_stated', quote: null },
   required_certifications: [],
   core_stack: [],
   deliverable_centers_on_stack: false,
   deliverable_quote: null,
-  remote: { type: 'fully_remote', countries: [], quote: null },
+  remote: { type: 'fully_remote', countries: [], office_cities: [], quote: null },
   comp: { min: null, max: null, currency: null, quote: null },
   company_stage: 'unknown',
   stage_quote: null,
@@ -50,7 +58,6 @@ const base: Extraction = {
   specialist_background: { area: null, requirement: 'not_stated', quote: null },
   role_focus: 'people_and_delivery',
   focus_quote: null,
-  languages_plus: [],
 };
 
 const ex = (over: Partial<Extraction>): Extraction => ({ ...base, ...over });
@@ -64,7 +71,7 @@ describe('screen', () => {
     const s = screen(
       ex({
         leadership_years: { min: 4, requirement: 'required', quote: 'You have 4+ years managing engineering teams.' },
-        remote: { type: 'fully_remote', countries: ['US', 'Canada'], quote: 'This role is open to candidates in the US or Canada.' },
+        remote: { type: 'fully_remote', countries: ['US', 'Canada'], office_cities: [], quote: 'This role is open to candidates in the US or Canada.' },
         domain: 'freight logistics',
         ai_product: true,
         domain_quote: 'We build AI systems for freight logistics.',
@@ -87,10 +94,20 @@ describe('screen', () => {
     expect(s.reasons.find((r) => r.rule === 'function')?.verified).toBe(true);
   });
 
+
+  // Real case (2026-12-10): a Data Science director the model judged not software, with no quote to back it.
+  test('a fail the model gives no quote for is a stretch, and says the quote is missing rather than not found', () => {
+    const p = posting('Lead a team of data scientists and data science managers.');
+    const s = screen(ex({ is_software_engineering_leadership: false, function_quote: null }), p, reader);
+    expect(s.reasons.find((r) => r.rule === 'function')).toMatchObject({
+      outcome: 'stretch',
+      note: 'Not software engineering leadership (no quote given; check by hand)',
+    });
+  });
   test('tagged remote, text says NYC office, fails on remote', () => {
     const p = posting('This role is based in our New York City office four days a week.', { location: 'Remote' });
     const s = screen(
-      ex({ remote: { type: 'hybrid', countries: ['US'], quote: 'This role is based in our New York City office four days a week.' } }),
+      ex({ remote: { type: 'hybrid', countries: ['US'], office_cities: [], quote: 'This role is based in our New York City office four days a week.' } }),
       p,
       reader,
     );
@@ -147,10 +164,75 @@ describe('screen', () => {
 
   test('required FDA certification fails', () => {
     const p = posting('Experience bringing software through FDA 510(k) clearance is required.');
-    const s = screen(ex({ required_certifications: [{ name: 'FDA 510(k)', quote: 'Experience bringing software through FDA 510(k) clearance is required.' }] }), p, reader);
+    const s = screen(ex({ required_certifications: [{ name: 'FDA 510(k)', kind: 'certification', quote: 'Experience bringing software through FDA 510(k) clearance is required.' }] }), p, reader);
     expect(s.verdict).toBe('fail');
   });
 
+
+  test('hybrid fails when remote only; when allowed it is a label, and the office must be within reach of home', () => {
+    const quote = 'This role is based in our New York City office four days a week.';
+    const p = posting(quote, { location: 'New York, NY' });
+    const e = ex({ remote: { type: 'hybrid', countries: ['US'], office_cities: ['New York City'], quote } });
+    const hybrid: Profile = { ...reader, workplaces: ['remote', 'hybrid'] };
+    expect(screen(e, p, reader).verdict).toBe('fail');
+    expect(screen(e, p, hybrid).verdict).toBe('pass');
+    expect(screen(e, p, hybrid).reasons.find((r) => r.rule === 'remote')).toMatchObject({ outcome: 'info', note: 'Hybrid' });
+
+    const jerseyCity = { label: '07302', lat: 40.72, lon: -74.05 };
+    const boston = { label: '02139', lat: 42.36, lon: -71.1 };
+    expect(screen(e, p, { ...hybrid, home: jerseyCity, maxMiles: 25 }).verdict).toBe('pass');
+    const far = screen(e, p, { ...hybrid, home: boston, maxMiles: 25 });
+    expect(far.verdict).toBe('fail');
+    expect(far.reasons.find((r) => r.rule === 'office')?.note).toMatch(/^Office in New York City, 1\d\d mi away$/);
+    expect(screen(e, p, { ...hybrid, home: boston, maxMiles: 250 }).verdict).toBe('pass');
+  });
+
+  test('an office the pipeline can name is found from the posting text; one it cannot place is a stretch, not a fail', () => {
+    const boston = { label: '02139', lat: 42.36, lon: -71.1 };
+    const hybrid: Profile = { ...reader, workplaces: ['hybrid'], home: boston, maxMiles: 25 };
+    const quote = 'You will work from our Cambridge office three days a week.';
+    // The job board says only "Remote"; the posting names Cambridge, but Cambridge, MA vs. UK is ambiguous without a state.
+    const e = ex({ remote: { type: 'hybrid', countries: [], office_cities: ['Cambridge, MA'], quote } });
+    expect(screen(e, posting(quote, { location: 'Remote' }), hybrid).verdict).toBe('pass');
+    const unknown = ex({ remote: { type: 'hybrid', countries: [], office_cities: [], quote } });
+    const s = screen(unknown, posting(quote, { location: 'Remote' }), hybrid);
+    expect(s.verdict).toBe('stretch');
+    expect(s.reasons.find((r) => r.rule === 'office')?.note).toBe('Office location unknown (Remote), check by hand');
+  });
+
+  test('each work style is its own choice; remote status unclear stretches unless every kind is allowed', () => {
+    const p = posting('You will work from our Austin office.', { location: 'Austin, TX' });
+    const onsite = ex({ remote: { type: 'onsite', countries: [], office_cities: [], quote: 'You will work from our Austin office.' } });
+    expect(screen(onsite, p, { ...reader, workplaces: ['remote', 'hybrid'] }).verdict).toBe('fail');
+    expect(screen(onsite, p, { ...reader, workplaces: ['remote', 'hybrid', 'onsite'] }).verdict).toBe('pass');
+    const unclear = ex({ remote: { type: 'unclear', countries: [], office_cities: [], quote: null } });
+    expect(screen(unclear, p, reader).verdict).toBe('stretch');
+    expect(screen(unclear, p, { ...reader, workplaces: ['remote', 'hybrid', 'onsite'] }).verdict).toBe('pass');
+    // Hybrid only: a remote role fails; nothing picked: nothing checked.
+    const remote = ex({ remote: { type: 'fully_remote', countries: [], office_cities: [], quote: 'You will work from our Austin office.' } });
+    expect(screen(remote, p, { ...reader, workplaces: ['hybrid'] }).verdict).toBe('fail');
+    expect(screen(onsite, p, { ...reader, workplaces: [] }).verdict).toBe('pass');
+  });
+
+  test('a required background investigation is a note unless the reader rules out clearances', () => {
+    const quote = 'Must be able to pass a federal background investigation.';
+    const p = posting(quote);
+    const e = ex({ required_certifications: [{ name: 'federal background investigation', kind: 'clearance', quote }] });
+    const s = screen(e, p, reader);
+    expect(s.verdict).toBe('pass');
+    expect(s.reasons.find((r) => r.rule === 'clearance')).toMatchObject({ outcome: 'info', note: 'Requires federal background investigation' });
+    expect(screen(e, p, { ...reader, rejectClearances: true }).verdict).toBe('fail');
+  });
+
+  test('certifications and non-software roles fail only while their filters are on', () => {
+    const quote = 'PMP certification required.';
+    const cert = ex({ required_certifications: [{ name: 'PMP', kind: 'certification', quote }] });
+    expect(screen(cert, posting(quote), { ...reader, rejectCertifications: false }).verdict).toBe('pass');
+    const hardware = ex({ is_software_engineering_leadership: false, function_quote: 'Lead our battery cell engineering team.' });
+    const hp = posting('Lead our battery cell engineering team.');
+    expect(screen(hardware, hp, reader).verdict).toBe('fail');
+    expect(screen(hardware, hp, { ...reader, softwareOnly: false }).verdict).toBe('pass');
+  });
   test('a fail whose quote is not in the posting drops to stretch', () => {
     const p = posting('We are a remote-first team.');
     const s = screen(ex({ manages_managers: { requirement: 'required', quote: 'You must manage managers.' } }), p, reader);
@@ -166,17 +248,16 @@ describe('screen', () => {
 
   test('remote limited to the UK fails on location', () => {
     const p = posting('Remote, UK only.');
-    const s = screen(ex({ remote: { type: 'fully_remote', countries: ['United Kingdom'], quote: 'Remote, UK only.' } }), p, reader);
+    const s = screen(ex({ remote: { type: 'fully_remote', countries: ['United Kingdom'], office_cities: [], quote: 'Remote, UK only.' } }), p, reader);
     expect(s.verdict).toBe('fail');
   });
 
-  test('contract role is labeled, not failed; fails only with fullTimeOnly', () => {
+  test('contract role is labeled, not failed', () => {
     const p = posting('This is a 6-month contract role.');
     const e = ex({ employment_type: { type: 'contract', quote: 'This is a 6-month contract role.' } });
     const s = screen(e, p, reader);
     expect(s.verdict).toBe('pass');
     expect(s.reasons.find((r) => r.rule === 'employment')).toMatchObject({ outcome: 'info', note: 'Contract' });
-    expect(screen(e, p, { ...reader, fullTimeOnly: true }).verdict).toBe('fail');
   });
 
   test('travel above 20% fails; 20% passes', () => {
@@ -185,22 +266,20 @@ describe('screen', () => {
     expect(screen(ex({ travel_percent: { max: 20, quote: 'Up to 20% travel.' } }), p, reader).verdict).toBe('pass');
   });
 
-  test('org size is labeled by default; a stretch only above orgSizeMax', () => {
+  test('org size is a label, never a verdict', () => {
     const p = posting('You will lead an organization of 60 engineers.');
     // The stated number decides the size, even if the AI's bucket disagrees.
     const e = ex({ org_size: { engineers_led: 60, bucket: 'multi_team', quote: 'You will lead an organization of 60 engineers.' } });
     const s = screen(e, p, reader);
     expect(s.verdict).toBe('pass');
     expect(s.reasons.find((r) => r.rule === 'org size')).toMatchObject({ outcome: 'info', note: 'Leads an org (51-150 engineers), ~60 stated' });
-    expect(screen(e, p, { ...reader, orgSizeMax: 'multi_team' }).verdict).toBe('stretch');
-    expect(screen(e, p, { ...reader, orgSizeMax: 'org' }).verdict).toBe('pass');
   });
 
-  test('org size from structure when no number is stated', () => {
+  test('org size from structure when no number is stated; no label when unknown', () => {
     const p = posting('You will manage four engineering managers.');
     const e = ex({ org_size: { engineers_led: null, bucket: 'org', quote: 'You will manage four engineering managers.' } });
-    expect(screen(e, p, { ...reader, orgSizeMax: 'multi_team' }).verdict).toBe('stretch');
-    expect(screen(ex({}), p, { ...reader, orgSizeMax: 'team' }).reasons.find((r) => r.rule === 'org size')).toBeUndefined();
+    expect(screen(e, p, reader).reasons.find((r) => r.rule === 'org size')?.note).toBe('Leads an org (51-150 engineers)');
+    expect(screen(ex({}), p, reader).reasons.find((r) => r.rule === 'org size')).toBeUndefined();
   });
 
   test('size boundaries', () => {
@@ -225,13 +304,6 @@ describe('screen', () => {
     const p = posting('You will facilitate sprint planning and SAFe PI planning.\nYou will improve cycle time and remove bottlenecks.');
     expect(screen(ex({ role_focus: 'agile_ceremony', focus_quote: 'You will facilitate sprint planning and SAFe PI planning.' }), p, { ...reader, rejectedFocus: ['agile_ceremony'] }).verdict).toBe('fail');
     expect(screen(ex({ role_focus: 'flow_and_throughput', focus_quote: 'You will improve cycle time and remove bottlenecks.' }), p, reader).verdict).toBe('pass');
-  });
-
-  test('A profile language wanted raises the score', () => {
-    const p = posting('German is a plus.');
-    const plain = screen(ex({}), p, reader).score;
-    const withLanguage = screen(ex({ languages_plus: [{ language: 'German', quote: 'German is a plus.' }] }), p, reader).score;
-    expect(withLanguage).toBeGreaterThan(plain);
   });
 
   test('a posting older than 60 days ranks lower and is labeled', () => {
@@ -267,16 +339,16 @@ describe('screen follows the reader profile', () => {
 
   test('countries come from the profile; "anywhere" always counts', () => {
     const p = posting('Remote, Canada only.\nRemote, work from anywhere.');
-    const canada = ex({ remote: { type: 'fully_remote', countries: ['Canada'], quote: 'Remote, Canada only.' } });
+    const canada = ex({ remote: { type: 'fully_remote', countries: ['Canada'], office_cities: [], quote: 'Remote, Canada only.' } });
     expect(screen(canada, p, reader).verdict).toBe('fail');
     expect(screen(canada, p, { ...reader, countries: ['Canada'] }).verdict).toBe('pass');
-    const anywhere = ex({ remote: { type: 'fully_remote', countries: ['Anywhere'], quote: 'Remote, work from anywhere.' } });
+    const anywhere = ex({ remote: { type: 'fully_remote', countries: ['Anywhere'], office_cities: [], quote: 'Remote, work from anywhere.' } });
     expect(screen(anywhere, p, { ...reader, countries: ['Canada'] }).verdict).toBe('pass');
   });
 
   test('"US or Canada" passes for a US reader (whole-word match on "US")', () => {
     const p = posting('Open to candidates in the US or Canada.');
-    const e = ex({ remote: { type: 'fully_remote', countries: ['US or Canada'], quote: 'Open to candidates in the US or Canada.' } });
+    const e = ex({ remote: { type: 'fully_remote', countries: ['US or Canada'], office_cities: [], quote: 'Open to candidates in the US or Canada.' } });
     expect(screen(e, p, reader).verdict).toBe('pass');
   });
 
@@ -311,7 +383,40 @@ describe('screen follows the reader profile', () => {
     const floor = { ...reader, minComp: 150000 };
     expect(screen(eur, p, floor).verdict).toBe('pass'); // not compared: different currency
     expect(screen(usd, p, { ...floor, minComp: 170000 }).verdict).toBe('stretch');
-    expect(screen(eur, p, { ...reader, targetComp: 100000 }).score).toBe(screen(ex({}), p, reader).score);
-    expect(screen(usd, p, { ...reader, targetComp: 150000 }).score).toBeGreaterThan(screen(ex({}), p, reader).score);
+    expect(screen(usd, p, { ...reader, minComp: null }).verdict).toBe('pass');
+  });
+
+  test('an empty stack, specialty, or country list skips that check', () => {
+    const text = 'You will lead the decomposition of our Ruby on Rails monolith.\nRemote, UK only.\nDeep compiler experience required.';
+    const p = posting(text);
+    const e = ex({
+      core_stack: ['Ruby on Rails'],
+      deliverable_centers_on_stack: true,
+      deliverable_quote: 'You will lead the decomposition of our Ruby on Rails monolith.',
+      remote: { type: 'fully_remote', countries: ['United Kingdom'], office_cities: [], quote: 'Remote, UK only.' },
+      specialist_background: { area: 'compilers', requirement: 'required', quote: 'Deep compiler experience required.' },
+    });
+    expect(screen(e, p, reader).verdict).toBe('fail');
+    expect(screen(e, p, { ...reader, knownStack: [], knownSpecialties: [], countries: [] }).verdict).toBe('pass');
+  });
+});
+
+describe('verified quotes', () => {
+  test('a quote of a header line the model was shown verifies, label and all', () => {
+    // Real case (first Gemini run, 2026-12-10): the model quoted the prompt's header lines, not the posting text.
+    const p = posting('You will lead the platform team.', { location: 'Bengaluru', workplace: 'Hybrid' });
+    const e = ex({ remote: { type: 'hybrid', countries: [], office_cities: [], quote: 'Workplace (from the job board): Hybrid' }, stage_quote: 'Location: Bengaluru' });
+    expect(verifiedQuotes(e, p)).toEqual(expect.arrayContaining(['Workplace (from the job board): Hybrid', 'Location: Bengaluru']));
+    expect(verifiedQuotes(ex({ stage_quote: 'Workplace (from the job board): Remote' }), p)).not.toContain('Workplace (from the job board): Remote');
+  });
+
+  test('lists the quotes found in the posting, plus the title, and drops the rest', () => {
+    const p = posting('We are fully remote.\nYou will lead 3 teams.');
+    const e = ex({
+      remote: { type: 'fully_remote', countries: [], office_cities: [], quote: 'We are  fully remote.' },
+      leadership_years: { min: 5, requirement: 'required', quote: '5+ years leading teams.' },
+      required_certifications: [{ name: 'PMP', kind: 'certification', quote: 'You will lead 3 teams.' }],
+    });
+    expect(verifiedQuotes(e, p).sort()).toEqual(['Director of Engineering', 'We are  fully remote.', 'You will lead 3 teams.']);
   });
 });

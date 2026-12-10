@@ -12,9 +12,14 @@ const tracked = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exc
 const read = (f: string) => readFileSync(root + f, 'utf8');
 
 describe('prose style', () => {
-  const prose = tracked.filter((f) => f.endsWith('.md') || f === 'src/digest.ts');
+  const prose = tracked.filter((f) => f.endsWith('.md') || (f.startsWith('web/src/') && f.endsWith('.svelte')));
+  // In a Svelte file only the markup is prose; <script> and <style> are blanked (keeping line numbers).
+  const proseOf = (f: string) =>
+    f.endsWith('.svelte')
+      ? read(f).replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, (block) => block.replace(/[^\n]/g, ''))
+      : read(f);
   test.each(prose)('%s has no em dashes or " - " asides', (f) => {
-    const offending = read(f)
+    const offending = proseOf(f)
       .split('\n')
       .map((line, i) => ({ line, n: i + 1 }))
       .filter(({ line }) => line.includes('—') || /\S - \S/.test(line))

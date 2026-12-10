@@ -4,15 +4,18 @@
   "type": "module",
   "scripts": {
     "daily": "bun src/run.ts",
+    "board": "cd web && bun run dev",
     "migrate": "bun scripts/migrate.ts",
     "import-directory": "bun scripts/import-directory.ts",
     "capture-fixtures": "bun scripts/capture-fixtures.ts",
+    "capture-extractions": "bun scripts/capture-extractions.ts",
     "test": "bun test",
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.19.0",
+    "all-the-cities": "^3.1.0",
     "entities": "^9.0.0",
+    "openai": "^7.72.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

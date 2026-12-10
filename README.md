@@ -2,93 +2,184 @@
 
 Open remote engineering leadership roles (Engineering Manager, Director, Head of, VP), screened against what actually decides fit, not just the title.
 
-Most leadership postings say more than their titles. "VP of Engineering" can mean a lithium plant. "Remote" can mean four days a week in New York. "10+ years" can mean in software or in management, and a keyword filter can't tell which. This board reads each posting with Claude, pulls out the facts that decide fit, shows the exact sentence each fact came from, and checks in code that the sentence is really there. Then it screens each role against your profile and reports **pass**, **stretch**, or **fail**, with the reasons.
+Most leadership postings say more than their titles. "VP of Engineering" can mean a lithium plant. "Remote" can mean four days a week in New York. "10+ years" can mean in software or in management, and a keyword filter can't tell which. This board reads each posting with an AI model, pulls out the facts that decide fit, shows the exact sentence each fact came from, and checks in code that the sentence is really there. Then it screens each role against your filters and reports **pass**, **stretch**, or **fail**, with the reasons.
 
 Inspired by [SoundHerald's VP Talent Board](https://jobs.soundherald.com/), built for engineering leaders.
 
-**Scope:** remote roles only, in companies whose jobs are on Greenhouse, Ashby, or Lever. On-site and hybrid roles are skipped, not screened.
+**Scope:** remote roles first, in companies whose jobs are on Greenhouse, Ashby, or Lever. Hybrid and on-site roles are read too, after remote ones, and shown when your filters allow them.
 
-**Status:** single-reader version, scaffolded 2026-12-09. Fetching, title prefilter, screen, and digest are tested on live boards; the AI extraction is written but hasn't had its first real run. One daily email, no web UI. Plan and decisions: [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** scaffolded 2026-12-09. Fetching, the title prefilter, and the screen are tested on live boards; the AI extraction is written but hasn't had its first real run. The board (`web/`) runs locally and isn't deployed. Plan and decisions: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Quick start
+## Getting started
 
-Needs [Bun](https://bun.sh), a Postgres database (a free Supabase project works), and Claude API access.
+Everything runs on your machine: a local Postgres in Docker, the pipeline that fills it, and the board in your browser. The only thing that leaves your machine is each posting's text, sent to an AI model (Gemini, by default) to be read.
+
+### 1. What you need
+
+| | Version | Why |
+|---|---|---|
+| [Bun](https://bun.sh) | 1.4 or later | Runs the pipeline and installs packages |
+| [Node.js](https://nodejs.org) | 22.17 or later | Runs the board (SvelteKit 3) |
+| [Docker](https://docs.docker.com/get-docker/) or Podman, with Compose | any recent | Runs the local Postgres |
+| A Google account | | For a free Gemini API key (step 3) |
+
+**Cost:** nothing on the Gemini free tier, which should cover a daily run of up to 100 postings (Google sets and can change its limits). With billing on, the default model (Gemini 3.5 Flash-Lite, $0.30 in and $2.50 out per million tokens) costs about $0.004 a posting, or about $0.40 for a full run. Each posting is read once unless it changes. Everything else is free.
+
+### 2. Install
 
 ```sh
+git clone <this repository's URL> engineering-leadership-board
+cd engineering-leadership-board
 bun install
-cp .env.example .env                                  # set DATABASE_URL
-cp config/profile.example.json config/profile.json    # your screen (gitignored)
-cp config/seeds.example.json config/seeds.json        # companies to check first (gitignored)
-bun run migrate                                       # create tables
-bun run import-directory                              # seeds + ~9.9k companies (--seeds-only for just the seeds)
-ant auth login                                        # or set ANTHROPIC_API_KEY in .env
-
-# Small first run: 5 seed companies, 10 AI reads, digest saved to out/
-bun src/run.ts --companies=5 --max-extract=10 --no-email
+cd web && bun install && cd ..
 ```
 
-Check that digest against your own reading of the postings before trusting it. Full daily run: `bun run daily`.
+### 3. Configure
 
-| Flag | Effect |
+```sh
+cp .env.example .env
+```
+
+Leave `DATABASE_URL` as it is: it points at the local Postgres from step 4. The pipeline and the board both read this one file.
+
+Then get a free Gemini API key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (sign in with a Google account, then "Create API key") and paste it after `GEMINI_API_KEY=` in `.env`. That key is the only one the pipeline needs.
+
+The free tier should cover a daily run; Google shows your limits at [aistudio.google.com/rate-limit](https://aistudio.google.com/rate-limit). Google may use free-tier prompts to improve its products; here the prompts are public job postings and nothing about you, so nothing private is shared. With billing turned on, prompts aren't used that way.
+
+**Another provider:** any service with an OpenAI-compatible API works (OpenAI, Groq, a local Ollama, and others). Set `EXTRACT_BASE_URL`, `EXTRACT_MODEL`, and `EXTRACT_API_KEY` in `.env`; see `.env.example`.
+
+Optionally, list the companies you most want to watch. They're checked first on every run:
+
+```sh
+cp config/seeds.example.json config/seeds.json
+```
+
+Each entry is `{ "ats": "greenhouse" | "ashby" | "lever", "slug": "...", "name": "..." }`. The slug is the company's ID in its job board's URL: `boards.greenhouse.io/figma` is `greenhouse` / `figma`, `jobs.ashbyhq.com/linear` is `ashby` / `linear`, `jobs.lever.co/palantir` is `lever` / `palantir`. `config/seeds.json` is gitignored. Without it, the example companies are used.
+
+### 4. Start the database
+
+```sh
+docker compose up -d     # Postgres on localhost:54329, data kept in a Docker volume
+bun run migrate          # creates the tables; safe to re-run
+```
+
+### 5. Load companies and do a small first run
+
+```sh
+bun run import-directory --seeds-only            # just your seeds (or the examples)
+bun src/run.ts --companies=5 --max-extract=10    # 5 companies, at most 10 postings read by the model
+```
+
+The run prints how many boards it fetched, how many leadership postings it kept, and how many the model read. If it says `No model API key`, set `GEMINI_API_KEY` (step 3) and run it again: postings already fetched aren't fetched twice. If it stops with "a problem with the model account or quota", the key is wrong or the day's free quota is used up; the postings are retried next run.
+
+### 6. Open the board
+
+```sh
+bun run board            # http://localhost:5173
+```
+
+Pick where you can be hired, your years leading teams, and the levels you want; the rest is under "More filters". Your filters are saved in this browser. Before trusting the verdicts, open a few roles and check the reasons against the posting itself.
+
+### 7. Go wider
+
+```sh
+bun run import-directory     # adds the ~9.9k companies of the LastRound AI directory
+bun run daily                # fetch everything; the model reads up to 100 new or changed postings
+```
+
+Run `bun run daily` once a day; each run works further through the backlog, 100 postings at a time. To read more per run, pass `--max-extract=N`.
+
+| Flag for `bun src/run.ts` (or `bun run daily --`) | Effect |
 |---|---|
 | `--companies=N` | Only the first N companies (seeds first) |
-| `--max-extract=N` | Cap AI reads this run (default 100): the cost brake |
+| `--max-extract=N` | Cap postings read by the model this run (default 100): the cost brake |
 | `--no-extract` | Fetch and store only, no AI |
-| `--no-email` | Save the digest to `out/` instead of sending |
+
+### Stopping and starting again
+
+`docker compose stop` stops the database and keeps the data; `docker compose up -d` brings it back. `docker compose down -v` deletes the database for a fresh start (then `bun run migrate` again). Stop the board with Ctrl+C.
+
+### If something goes wrong
+
+- **The board says "No database configured".** `.env` is missing or has no `DATABASE_URL`. It must be in the repo root, not in `web/`.
+- **The board says "No roles yet".** No postings have been read by the model yet: run step 5 with `GEMINI_API_KEY` set (step 3).
+- **`connection refused` from the pipeline.** The database isn't running: `docker compose up -d`.
+- **Port 54329 or 5173 is in use.** Change the left-hand port in `compose.yaml` and `DATABASE_URL` together, or stop the other process. Vite also refuses to start a second board for the same project.
+- **Using a hosted Postgres instead** (for example Supabase, as the daily GitHub Actions run does): put its connection string in `DATABASE_URL` and skip step 4's `docker compose`.
 
 ## How it works
 
 ```
-companies ─► fetch boards ─► title prefilter ─► store + diff ─► AI extraction ─► verify quotes ─► screen ─► digest
- (free)        (free)           (free)            (free)        (new/changed     (free)          (free)     (email)
+companies ─► fetch boards ─► title prefilter ─► store + diff ─► AI extraction ─► verify quotes ─► board: screen with your filters
+ (free)        (free)           (free)            (free)        (new/changed     (free)          (free, in your browser)
                                                                  postings only)
 ```
 
 1. **Companies.** Your `config/seeds.json`, checked first, plus the [LastRound AI ATS company directory](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data): ~9.9k companies with their Greenhouse, Ashby, or Lever board IDs.
 2. **Fetch** (`src/sources.ts`). Each vendor's public job board API, about 20 boards at a time. No keys, no scraping.
-3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness and any you add in `extraTitleFamilies`; drops HR, product, design, sales, hardware. Roles the job board marks on-site or hybrid are skipped before the AI step.
-4. **Store and diff** (`db/schema.sql`). Posting text is hashed; only new or changed postings go to Claude. Postings gone from a board that fetched fine are marked closed.
-5. **Extract** (`src/extract.ts`). Claude returns the facts that decide fit, each with a word-for-word quote: function, level, years leading vs. total, managing managers, required certifications, whether the job centers on one stack, real remote status and countries, pay, company stage, product domain, employment type, travel, org size, specialist background, role focus, languages. It records only what the posting says, so one extraction serves any reader.
-6. **Verify.** A quote counts only if it's in the posting (ignoring whitespace and curly punctuation). A fail resting on an unverified quote drops to "stretch, check by hand."
-7. **Screen** (`src/screen.ts`). Plain rules against your profile, re-run on every open posting each run, so a profile change applies everywhere at no cost.
-8. **Digest** (`src/digest.ts`). New passes and stretches, best first, with reasons and quotes, linking to the employer's own posting.
+3. **Title prefilter** (`src/titles.ts`). Keeps engineering leadership titles, plus families like Developer Productivity and Engineering Effectiveness and any in `EXTRA_TITLE_FAMILIES`; drops HR, product, design, sales, hardware. Roles the job board marks on-site or hybrid are read after remote ones.
+4. **Store and diff** (`db/schema.sql`). Posting text is hashed; only new or changed postings go to the model. Postings gone from a board that fetched fine are marked closed.
+5. **Extract** (`src/extract.ts`, schema in `src/extraction.ts`). The model (Gemini by default, through its OpenAI-compatible API, with the answer held to the schema) returns the facts that decide fit, each with a word-for-word quote: function, level, years leading teams, managing managers, required certifications, whether the job centers on one stack, real remote status and countries, pay, company stage, product domain, employment type, travel, org size, specialist background, role focus. It records only what the posting says, so one extraction serves any reader.
+6. **Verify** (`src/match.ts`). A quote counts only if it's in the posting (ignoring whitespace and curly punctuation). Office cities are placed on the map by code (`src/geo.ts`), from the job board's location and the cities the posting names. The pipeline stores the verified quotes next to the extraction. A fail resting on an unverified quote drops to "stretch, check by hand."
+7. **Screen** (`src/screen.ts`, run by the board). Plain rules against your filters, in your browser, re-run on every role whenever you change a filter.
 
-## Your profile
+## The board
 
-`config/profile.json` holds every reader-specific choice; `src/profile.ts` documents each field and rejects unknown or missing keys.
+`bun run board` from the repo root (or `bun run dev` in `web/`) serves it at http://localhost:5173, reading `DATABASE_URL` from the root `.env`. `bun run check` in `web/` typechecks it.
 
-| Fails or stretches on | Profile fields |
+Quick filters on top, more behind "More filters"; Pass, Stretch, and Fail tabs with counts; search; a "New today" badge and filter; "Confirmed" and posted dates; and each role's reasons with their quotes, linking to the employer's own posting. The tab is in the URL (`?verdict=stretch`).
+
+Filters are saved in your browser (`localStorage`) and never sent anywhere: the server holds no reader data. The board is SvelteKit 3 with Tailwind 4, reading Postgres through [postgres.js](https://github.com/porsager/postgres) rather than Bun's `SQL`, so it runs on any Node host (Node 22.17 or later). It isn't deployed anywhere yet.
+
+## Your filters
+
+Every pass, stretch, or fail comes from a filter you can change; anything else is only a label. A first visit starts permissive, except for the board's scope (remote, software engineering leadership) and required certifications, each a filter you can turn off. Controls are dropdowns, chips, and searchable lists rather than free text: a choice fills in the words postings actually use (picking "United States" also matches "US", "USA", and "North America"). The choices live in `web/src/lib/presets.ts`; the fields they set are documented in `src/profile.ts`.
+
+**Quick filters**, always visible:
+
+| Filter | Fails or stretches on |
 |---|---|
-| Years leading asked for: up to your years + 1.5 passes, + 3.5 stretches, more fails if required | `leadershipYears` |
-| Total years more than yours + 2 (stretch) | `totalYears` |
-| Managing managers required | `managesManagers` |
-| Hiring limited to countries you can't be hired in | `countries` |
-| Main deliverable on a stack you haven't shipped; a required specialty you don't have | `knownStack`, `knownSpecialties` |
-| Level, and Head / VP / CTO by company stage | `rejectedLevels`, `executiveStages` |
-| Travel; role focus (e.g. Scrum ceremony roles) | `maxTravelPercent`, `rejectedFocus` |
-| Optional: contract roles, org size, pay floor (labels or ranking only until set) | `fullTimeOnly`, `orgSizeMax`, `minComp` |
+| Hiring in | Hiring limited to places you can't be hired in (Anywhere: don't check). Also sets your currency |
+| Work style | Remote, Hybrid, On-site, in any combination (Remote by default). A role of a kind you didn't pick fails; "remote status unclear" stretches unless all three are picked (none picked: don't check) |
+| Near (city or ZIP), within N miles | Shown once Hybrid or On-site is picked: a hybrid or on-site office farther than that fails; one the pipeline couldn't place stretches (no location: don't check). Your location is looked up in your browser and never leaves it |
+| Years leading teams | Years leading asked for: up to yours + 1.5 passes, + 3.5 stretches, more fails if required |
+| Pay floor | A posted max below it (stretch) |
+| Level | Levels you turn off |
 
-Always: hybrid and on-site roles, required certifications, and non-software roles fail. Ranking only, never a filter: product domain in your `niches` (optionally AI products only, `nicheAiOnly`), posted pay at or above `targetComp`, a spoken language in `languages` wanted, and freshness (older than 60 days ranks lower). Pay is compared only when posted in your `currency`. `extraTitleFamilies` adds title phrases for the prefilter to keep.
+**More filters:**
+
+| Filter | Fails or stretches on |
+|---|---|
+| Rule out | Roles that aren't software engineering leadership (on by default); roles requiring a certification or license (on); roles requiring a clearance or background investigation (off). Whatever isn't ruled out shows as a label |
+| I've managed managers | Managing managers required |
+| Stacks you've shipped; specialties | Main deliverable on another stack; a required specialty you don't have (none picked: don't check) |
+| Head, VP, and CTO roles | Company stages where those roles fit |
+| Travel; role focus | More travel; focuses you rule out (e.g. Scrum ceremony roles) |
+| Product domains (optionally AI products only) | Ranking only |
+
+Labels, never filters: org size, contract or part-time, a certification or clearance you didn't rule out, hybrid or on-site when allowed, and an unclear level. Older than 60 days ranks lower. Pay is compared only when posted in your currency, which "Hiring in" sets.
 
 ## Configuration
 
-`.env` (see `.env.example`): `DATABASE_URL`; `ANTHROPIC_API_KEY` (or `ant auth login` locally); optional `EXTRACT_MODEL` (default `claude-opus-5-5`); `RESEND_API_KEY`, `DIGEST_FROM`, `DIGEST_TO` to email the digest instead of saving it to `out/`.
+`.env` (see `.env.example`): `DATABASE_URL`; `GEMINI_API_KEY`; optional `EXTRACT_MODEL` (default `gemini-3.5-flash-lite`), and `EXTRACT_BASE_URL` with `EXTRACT_API_KEY` for another OpenAI-compatible provider; optional `EXTRA_TITLE_FAMILIES`, comma-separated title phrases for the prefilter to keep.
 
-The daily GitHub Actions run (`.github/workflows/daily.yml`) ships with its schedule off; uncomment it once set up. It needs the same values as repository secrets, plus `PROFILE_JSON`: the contents of your `config/profile.json`, so your screen is never committed. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the digest stops.
+The daily GitHub Actions run (`.github/workflows/daily.yml`) ships with its schedule off; uncomment it once set up. It needs `DATABASE_URL` and `GEMINI_API_KEY` as repository secrets, and optionally `EXTRA_TITLE_FAMILIES` as a repository variable. Actions logs are public on a public repo, so the run logs counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable it in the Actions tab if the board stops updating.
 
 ## Tests
 
 ```sh
-bun test                    # unit tests, no network needed
+bun test                    # unit tests, no network and no model calls
 bun run check               # typecheck
 bun run capture-fixtures    # refresh the saved vendor responses, then: bun test --update-snapshots
+bun run capture-extractions # re-read the example postings with the model (about 10 calls), then: bun test --update-snapshots
 ```
 
-Parsers run against real Greenhouse, Ashby, Lever, and directory responses saved in [`test/fixtures/`](test/fixtures/README.md), with the parsed output snapshotted, so a parser problem can be reproduced and fixed offline. Screen tests are modeled on real postings judged by hand and screen with a neutral test profile (`test/reader.ts`). When a live run gets a title or verdict wrong, that case goes into `test/` before the fix. `test/repo.test.ts` also checks the docs' style and, where `config/private-terms.txt` or `config/seeds.json` exists, that no tracked file contains those private terms.
+Parsers run against real Greenhouse, Ashby, Lever, and directory responses saved in [`test/fixtures/`](test/fixtures/README.md), with the parsed output snapshotted, so a parser problem can be reproduced and fixed offline. Screen tests are modeled on real postings judged by hand and screen with a neutral test profile (`test/reader.ts`), the same way the board does. When a live run gets a title or verdict wrong, that case goes into `test/` before the fix. `test/repo.test.ts` also checks the style of the docs and the board's copy and, where `config/private-terms.txt` or `config/seeds.json` exists, that no tracked file contains those private terms.
 
 ## Data and credits
 
 - Company directory: [LastRound AI hiring data](https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data), CC BY 4.0.
+- City locations: [GeoNames](https://www.geonames.org/), CC BY 4.0, through the [all-the-cities](https://github.com/zeke/all-the-cities) package (MIT). ZIP locations: the [zipcodes](https://github.com/davglass/zipcodes) package (BSD).
 - Job data comes from each employer's own public job board. Every listing links back to the employer; confirm details there before applying.
 - No LinkedIn data and nothing behind a login.
 

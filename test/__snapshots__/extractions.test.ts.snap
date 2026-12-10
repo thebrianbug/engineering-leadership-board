@@ -1,0 +1,101 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Director, Data Science verdict for the neutral reader 1`] = `
+{
+  "reasons": [
+    "stretch: function: Not software engineering leadership (no quote given; check by hand)",
+    "fail: leadership years: 8+ years leading, required",
+    "fail: managing managers: Managing managers required",
+    "pass: remote: Fully remote",
+    "fail: specialty: Requires Data Science",
+    "info: age: Posted 132 days ago",
+  ],
+  "verdict": "fail",
+}
+`;
+
+exports[`Director, Data Science verdict for the hybrid near Boston reader 1`] = `
+{
+  "reasons": [
+    "stretch: function: Not software engineering leadership (no quote given; check by hand)",
+    "fail: leadership years: 8+ years leading, required",
+    "fail: managing managers: Managing managers required",
+    "pass: remote: Fully remote",
+    "fail: specialty: Requires Data Science",
+    "info: age: Posted 132 days ago",
+  ],
+  "verdict": "fail",
+}
+`;
+
+exports[`Manager, Software Engineering - AI Design Systems verdict for the neutral reader 1`] = `
+{
+  "reasons": [
+    "pass: leadership years: 3+ years leading (required)",
+    "pass: remote: Fully remote",
+    "info: org size: Leads one team (up to 15 engineers), ~8 stated",
+    "fail: specialty: Requires AI assistants and evaluation systems",
+  ],
+  "verdict": "fail",
+}
+`;
+
+exports[`Manager, Software Engineering - AI Design Systems verdict for the hybrid near Boston reader 1`] = `
+{
+  "reasons": [
+    "pass: leadership years: 3+ years leading (required)",
+    "pass: remote: Fully remote",
+    "info: org size: Leads one team (up to 15 engineers), ~8 stated",
+    "fail: specialty: Requires AI assistants and evaluation systems",
+  ],
+  "verdict": "fail",
+}
+`;
+
+exports[`Manager, Software Engineering - AI Infrastructure verdict for the neutral reader 1`] = `
+{
+  "reasons": [
+    "pass: leadership years: 3+ years leading (required)",
+    "pass: remote: Fully remote",
+    "stretch: specialty: Prefers AI infrastructure",
+  ],
+  "verdict": "stretch",
+}
+`;
+
+exports[`Manager, Software Engineering - AI Infrastructure verdict for the hybrid near Boston reader 1`] = `
+{
+  "reasons": [
+    "pass: leadership years: 3+ years leading (required)",
+    "pass: remote: Fully remote",
+    "stretch: specialty: Prefers AI infrastructure",
+  ],
+  "verdict": "stretch",
+}
+`;
+
+exports[`Engineering Manager, Platform Security verdict for the neutral reader 1`] = `
+{
+  "reasons": [
+    "pass: leadership years: 3+ years leading (required)",
+    "pass: remote: Fully remote",
+    "info: org size: Leads one team (up to 15 engineers)",
+    "fail: specialty: Requires security engineering",
+    "info: age: Posted 136 days ago",
+  ],
+  "verdict": "fail",
+}
+`;
+
+exports[`Engineering Manager, Platform Security verdict for the hybrid near Boston reader 1`] = `
+{
+  "reasons": [
+    "pass: leadership years: 3+ years leading (required)",
+    "pass: remote: Fully remote",
+    "info: org size: Leads one team (up to 15 engineers)",
+    "fail: specialty: Requires security engineering",
+    "info: age: Posted 136 days ago",
+  ],
+  "verdict": "fail",
+}
+`;

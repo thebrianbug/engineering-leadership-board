@@ -9,3 +9,6 @@ config/profile.json
 config/seeds.json
 config/private-terms.txt
 CLAUDE.local.md
+.svelte-kit
+.vercel
+build

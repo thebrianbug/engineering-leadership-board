@@ -10,21 +10,13 @@ import { DIRECTORY_URL } from '../src/directory.ts';
 import { boardUrl, getJson } from '../src/sources.ts';
 import { isLeadershipTitle } from '../src/titles.ts';
 import type { Ats } from '../src/types.ts';
+import { trimText } from './trim.ts';
 
 const OUT = new URL('../test/fixtures/', import.meta.url);
 const MAX_TEXT = 1500;
-const BOUNDARIES = ['&lt;/p&gt;', '&lt;/li&gt;', '&lt;/ul&gt;', '</p>', '</li>', '</ul>', '\n'];
-
-/** Cuts long text at the last paragraph, list item, or line break before MAX_TEXT. */
-function trimText(s: string): string {
-  if (s.length <= MAX_TEXT) return s;
-  const head = s.slice(0, MAX_TEXT);
-  const end = Math.max(...BOUNDARIES.map((b) => { const i = head.lastIndexOf(b); return i < 0 ? -1 : i + b.length; }));
-  return end > MAX_TEXT / 3 ? head.slice(0, end) : head.slice(0, head.lastIndexOf(' '));
-}
 
 function trimDeep(v: unknown): unknown {
-  if (typeof v === 'string') return trimText(v);
+  if (typeof v === 'string') return trimText(v, MAX_TEXT);
   if (Array.isArray(v)) return v.map(trimDeep);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trimDeep(x)]));
   return v;

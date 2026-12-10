@@ -31,12 +31,18 @@ create table if not exists postings (
   extraction_hash text,            -- text_hash the extraction was made from; differs when the posting changed
   extraction_model text,
   extract_error text,
-  verdict text check (verdict in ('pass', 'stretch', 'fail')),
-  reasons jsonb,
-  score real,
-  screened_at timestamptz,
-  emailed_on date
+  verified_quotes jsonb,           -- the extraction's quotes found in the posting text; the board screens with these
+  offices jsonb                    -- [{name, lat, lon}] from the job board's location and the posting (src/geo.ts)
 );
+
+-- Screening moved to the board (2026-12-10): verdicts are no longer stored, and there is no email digest.
+alter table postings add column if not exists verified_quotes jsonb;
+alter table postings add column if not exists offices jsonb;
+alter table postings drop column if exists verdict;
+alter table postings drop column if exists reasons;
+alter table postings drop column if exists score;
+alter table postings drop column if exists screened_at;
+alter table postings drop column if exists emailed_on;
 
 create index if not exists postings_open on postings (closed_on) where closed_on is null;
 create index if not exists postings_to_extract on postings (company_id)

@@ -12,7 +12,7 @@ import type { Ats, Company } from '../src/types.ts';
 
 const dir = new URL('fixtures/', import.meta.url);
 const boards = readdirSync(dir)
-  .filter((f) => f.endsWith('.json'))
+  .filter((f) => /^(greenhouse|ashby|lever)-.*\.json$/.test(f))
   .map((file) => {
     const [ats, slug] = file.replace('.json', '').split(/-(.*)/) as [Ats, string];
     const company: Company = { id: 1, ats, slug, name: slug };
@@ -30,7 +30,7 @@ describe.each(boards)('$file', ({ company, raw }) => {
       expect(p.title.length).toBeGreaterThan(0);
       expect(p.url).toMatch(/^https:\/\//);
       expect(p.text.length).toBeGreaterThan(0);
-      // Plain text only: no tags or entities left for Claude to quote back and fail verification on.
+      // Plain text only: no tags or entities left for the model to quote back and fail verification on.
       expect(p.text).not.toMatch(/<\/?[a-z][^>]*>|&(#\d+|#x[0-9a-f]+|[a-z]+);/i);
       if (p.postedAt) expect(Number.isNaN(Date.parse(p.postedAt))).toBe(false);
     }

@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-pass: var(--color-emerald-700);
+  --color-stretch: var(--color-amber-700);
+  --color-fail: var(--color-red-700);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-pass: var(--color-emerald-400);
+    --color-stretch: var(--color-amber-400);
+    --color-fail: var(--color-red-400);
+  }
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-900 outline-none focus:border-blue-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:focus:border-blue-400;
+  }
+  .chip {
+    @apply cursor-pointer rounded-full border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:border-stone-500 dark:border-stone-700 dark:text-stone-300 dark:hover:border-stone-500;
+  }
+  .chip[aria-pressed='true']::before {
+    content: '✓ ';
+  }
+  .chip[aria-pressed='true'] {
+    @apply border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900;
+  }
+  .label {
+    @apply block text-sm font-medium;
+  }
+}

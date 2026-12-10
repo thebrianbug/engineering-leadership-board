@@ -1,23 +1,31 @@
-import { quoteVerified, type Extraction } from './extract.ts';
+/**
+ * The screen: plain rules that judge one extraction against one reader's profile. No server-only imports, so the
+ * board runs it in the browser and re-screens every role whenever the reader changes a setting.
+ */
+import type { Extraction } from './extraction.ts';
+import { wordMatch } from './match.ts';
 import { ORG_SIZES, orgSizeFromCount, type OrgSize, type Profile } from './profile.ts';
-import { wordMatch } from './text.ts';
-import type { Posting } from './types.ts';
+import type { Outcome, Reason } from './types.ts';
 
-export type Outcome = 'pass' | 'stretch' | 'fail';
+export type { Outcome, Reason };
 
-export interface Reason {
-  rule: string;
-  /** 'info' labels a role (e.g. "Contract") without affecting the verdict. */
-  outcome: Outcome | 'info';
-  note: string;
-  quote: string | null;
-  verified: boolean;
+/** What the screen needs besides the extraction. The title is the quote for level rules. */
+export interface ScreenRole {
+  title: string;
+  /** The location the job board lists. A fact from the job board, not the model, so it needs no quote check. */
+  location: string;
+  /** Office coordinates from the job board's location and cities the posting names (src/geo.ts). Empty = unknown. */
+  offices: { name: string; lat: number; lon: number }[];
+  postedAt: string | null;
 }
+
+/** Whether a quote really is in the posting. The server checks quotes against the full text (see match.ts). */
+export type Verify = (quote: string | null) => boolean;
 
 export interface Screen {
   verdict: Outcome;
   reasons: Reason[];
-  /** Higher sorts first in the digest. */
+  /** Higher sorts first on the board. */
   score: number;
 }
 
@@ -31,20 +39,21 @@ const LEADERSHIP_STRETCH_MARGIN = 3.5;
 /** Posting countries that mean "hire from anywhere". */
 const ANYWHERE = ['anywhere', 'worldwide', 'global'];
 
-export function screen(e: Extraction, p: Posting, profile: Profile, now = new Date()): Screen {
+export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: Verify, now = new Date()): Screen {
   const reasons: Reason[] = [];
 
   /** A fail needs a quote that really is in the posting; otherwise it drops to stretch for a human check. */
-  const add = (rule: string, outcome: Outcome, note: string, quote: string | null) => {
-    const verified = quoteVerified(quote, p);
+  const add = (rule: string, outcome: Reason['outcome'], note: string, quote: string | null) => {
+    const verified = verify(quote);
     if (outcome === 'fail' && !verified) {
-      reasons.push({ rule, outcome: 'stretch', note: `${note} (quote not found in posting; check by hand)`, quote, verified });
+      const why = quote === null ? 'no quote given' : 'quote not found in posting';
+      reasons.push({ rule, outcome: 'stretch', note: `${note} (${why}; check by hand)`, quote, verified });
     } else {
       reasons.push({ rule, outcome, note, quote, verified });
     }
   };
 
-  if (!e.is_software_engineering_leadership) {
+  if (profile.softwareOnly && !e.is_software_engineering_leadership) {
     add('function', 'fail', 'Not software engineering leadership', e.function_quote);
   }
 
@@ -60,10 +69,6 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
     }
   }
 
-  if (e.total_years.min !== null && e.total_years.min > profile.totalYears + 2) {
-    add('total years', 'stretch', `${e.total_years.min}+ years total`, e.total_years.quote);
-  }
-
   if (!profile.managesManagers) {
     if (e.manages_managers.requirement === 'required') {
       add('managing managers', 'fail', 'Managing managers required', e.manages_managers.quote);
@@ -73,10 +78,12 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
   }
 
   for (const cert of e.required_certifications) {
-    add('certification', 'fail', `Requires ${cert.name}`, cert.quote);
+    const reject = cert.kind === 'clearance' ? profile.rejectClearances : profile.rejectCertifications;
+    add(cert.kind, reject ? 'fail' : 'info', `Requires ${cert.name}`, cert.quote);
   }
 
-  if (e.deliverable_centers_on_stack) {
+  // An empty list in the profile means "don't check" (stack, specialties, countries).
+  if (e.deliverable_centers_on_stack && profile.knownStack.length > 0) {
     // Whole-word match: plain substring matching let "Ruby on Rails" match "ai" (r-ai-ls).
     const known = e.core_stack.some((s) => profile.knownStack.some((k) => wordMatch(s, k)));
     if (!known) {
@@ -84,17 +91,34 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
     }
   }
 
-  // The board covers remote roles only (see src/profile.ts).
+  // Remote, hybrid, on-site: whichever the reader picked (none picked: don't check), offices near the places they list.
   const r = e.remote;
-  if (r.type === 'hybrid' || r.type === 'onsite') {
-    add('remote', 'fail', r.type === 'hybrid' ? 'Hybrid' : 'On-site', r.quote);
+  const allows = (kind: (typeof profile.workplaces)[number]) => profile.workplaces.length === 0 || profile.workplaces.includes(kind);
+  if (r.type === 'fully_remote' || r.type === 'remote_with_travel') {
+    add('remote', allows('remote') ? 'pass' : 'fail', r.type === 'fully_remote' ? 'Fully remote' : 'Remote with travel', r.quote);
   } else if (r.type === 'unclear') {
-    add('remote', 'stretch', 'Remote status unclear', r.quote);
+    const anyKind = allows('remote') && allows('hybrid') && allows('onsite');
+    add('remote', anyKind ? 'info' : 'stretch', 'Remote status unclear', r.quote);
   } else {
-    add('remote', 'pass', r.type === 'fully_remote' ? 'Fully remote' : 'Remote with travel', r.quote);
+    const allowed = allows(r.type);
+    add('remote', allowed ? 'info' : 'fail', r.type === 'hybrid' ? 'Hybrid' : 'On-site', r.quote);
+    if (allowed && profile.home) {
+      // Offices come from the job board's location and from cities the posting names, placed by code (src/geo.ts).
+      const home = profile.home;
+      const nearest = p.offices
+        .map((o) => ({ ...o, miles: Math.round(milesBetween(home, o)) }))
+        .sort((a, b) => a.miles - b.miles)[0];
+      if (!nearest) {
+        add('office', 'stretch', `Office location unknown (${p.location || 'not listed'}), check by hand`, null);
+      } else if (nearest.miles <= profile.maxMiles) {
+        reasons.push({ rule: 'office', outcome: 'pass', note: `Office in ${nearest.name}, ${nearest.miles} mi away`, quote: null, verified: true });
+      } else {
+        reasons.push({ rule: 'office', outcome: 'fail', note: `Office in ${nearest.name}, ${nearest.miles} mi away`, quote: null, verified: true });
+      }
+    }
   }
   const hireable = [...profile.countries, ...ANYWHERE];
-  if (r.countries.length > 0 && !r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
+  if (profile.countries.length > 0 && r.countries.length > 0 && !r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
     add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
   }
 
@@ -112,14 +136,14 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
         : 'fail';
     add('level × stage', outcome, `${e.level} at ${where}`, e.stage_quote);
   } else if (e.level === 'other') {
-    add('level × stage', 'stretch', 'Level unclear', null);
+    add('level × stage', 'info', 'Level unclear', null);
   }
 
+  // Employment type and org size are labels, not filters: worth seeing, too often unclear or guessed to judge on.
   const emp = e.employment_type;
   if (emp.type !== 'full_time') {
     const label = { contract: 'Contract', fractional: 'Fractional', part_time: 'Part-time', unclear: 'Employment type unclear' }[emp.type];
-    if (profile.fullTimeOnly && emp.type !== 'unclear') add('employment', 'fail', label, emp.quote);
-    else reasons.push({ rule: 'employment', outcome: 'info', note: label, quote: emp.quote, verified: quoteVerified(emp.quote, p) });
+    reasons.push({ rule: 'employment', outcome: 'info', note: label, quote: emp.quote, verified: verify(emp.quote) });
   }
 
   if (e.travel_percent.max !== null && e.travel_percent.max > profile.maxTravelPercent) {
@@ -131,16 +155,11 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
   const size: OrgSize | null = led !== null ? orgSizeFromCount(led) : e.org_size.bucket === 'unknown' ? null : e.org_size.bucket;
   if (size) {
     const note = `Leads ${ORG_SIZES[size].label}${led !== null ? `, ~${led} stated` : ''}`;
-    const order = Object.keys(ORG_SIZES) as OrgSize[];
-    if (profile.orgSizeMax !== null && order.indexOf(size) > order.indexOf(profile.orgSizeMax)) {
-      add('org size', 'stretch', note, e.org_size.quote);
-    } else {
-      reasons.push({ rule: 'org size', outcome: 'info', note, quote: e.org_size.quote, verified: quoteVerified(e.org_size.quote, p) });
-    }
+    reasons.push({ rule: 'org size', outcome: 'info', note, quote: e.org_size.quote, verified: verify(e.org_size.quote) });
   }
 
   const sb = e.specialist_background;
-  if (sb.area && sb.requirement !== 'not_stated' && !profile.knownSpecialties.some((k) => wordMatch(sb.area!, k))) {
+  if (sb.area && sb.requirement !== 'not_stated' && profile.knownSpecialties.length > 0 && !profile.knownSpecialties.some((k) => wordMatch(sb.area!, k))) {
     add('specialty', sb.requirement === 'required' ? 'fail' : 'stretch', `${sb.requirement === 'required' ? 'Requires' : 'Prefers'} ${sb.area}`, sb.quote);
   }
 
@@ -166,13 +185,7 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
   if (niche && (e.ai_product || !profile.nicheAiOnly)) {
     score += 1;
     const note = `${e.ai_product ? 'AI for ' : ''}${e.domain}`;
-    reasons.push({ rule: 'niche', outcome: 'pass', note, quote: e.domain_quote, verified: quoteVerified(e.domain_quote, p) });
-  }
-  if (max !== null && sameCurrency && max >= profile.targetComp) score += 0.5;
-  const language = e.languages_plus.find((l) => profile.languages.some((k) => wordMatch(l.language, k)));
-  if (language) {
-    score += 0.5;
-    reasons.push({ rule: 'language', outcome: 'pass', note: `${language.language} wanted`, quote: language.quote, verified: quoteVerified(language.quote, p) });
+    reasons.push({ rule: 'niche', outcome: 'pass', note, quote: e.domain_quote, verified: verify(e.domain_quote) });
   }
   if (p.postedAt) {
     const days = (now.getTime() - new Date(p.postedAt).getTime()) / 86_400_000;
@@ -183,4 +196,11 @@ export function screen(e: Extraction, p: Posting, profile: Profile, now = new Da
   }
 
   return { verdict, reasons, score };
+}
+
+/** Great-circle distance in miles (haversine). */
+export function milesBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(h));
 }

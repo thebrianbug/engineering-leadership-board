@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isLeadershipTitle, obviouslyNotRemote } from '../src/titles.ts';
+import { isLeadershipTitle } from '../src/titles.ts';
 
 describe('isLeadershipTitle', () => {
   // Real titles from the 2026-12-09 sample of 300 boards
@@ -51,13 +51,4 @@ describe('isLeadershipTitle', () => {
     'Software Engineer - Developer Productivity',
     'Software Engineer - Frontend Developer Productivity',
   ])('drops %p', (title) => expect(isLeadershipTitle(title)).toBe(false));
-});
-
-describe('obviouslyNotRemote', () => {
-  test('uses structured fields only', () => {
-    expect(obviouslyNotRemote('OnSite')).toBe(true);
-    expect(obviouslyNotRemote('Hybrid')).toBe(true);
-    expect(obviouslyNotRemote('Remote')).toBe(false);
-    expect(obviouslyNotRemote(null)).toBe(false);
-  });
 });

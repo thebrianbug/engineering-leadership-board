@@ -2,7 +2,7 @@
  * Free first pass on titles, before any AI cost. Deliberately loose on what counts as
  * engineering leadership (the AI screen is the real judge), strict on obvious non-matches.
  */
-import { wordMatch } from './text.ts';
+import { wordMatch } from './match.ts';
 
 const LEADERSHIP =
   /\b(vp|svp|vice president|head of|director|cto|chief technology officer|engineering manager|manager,? (software )?engineering|software (development|engineering) manager)\b/i;
@@ -16,7 +16,7 @@ const EXCLUDE =
 
 /**
  * Engineering leadership role families that don't read as classic leadership titles. A reader adds their own
- * (e.g. "Reliability Manager") with `extraTitleFamilies` in the profile.
+ * (e.g. "Reliability Manager") with the EXTRA_TITLE_FAMILIES environment variable, comma-separated.
  */
 const ROLE_FAMILIES =
   /\b(developer (productivity|experience)|devex|engineering (effectiveness|excellence|enablement)|(director|head) of engineering operations)\b/i;
@@ -33,11 +33,3 @@ export function isLeadershipTitle(title: string, extraFamilies: string[] = []): 
   return LEADERSHIP.test(title) && ENGINEERING.test(title);
 }
 
-/**
- * Skip the AI screen when the ATS's own structured field already rules the role out.
- * Only structured fields: Greenhouse has none, and its location text ("US or Canada")
- * often omits "remote" even for remote roles (seen on live boards, 2026-12-09).
- */
-export function obviouslyNotRemote(workplace: string | null): boolean {
-  return workplace !== null && /^(on-?site|hybrid)$/i.test(workplace.trim());
-}

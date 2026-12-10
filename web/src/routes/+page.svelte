@@ -1,0 +1,144 @@
+<script lang="ts">
+  import { page } from '$app/state';
+  import AdvancedFilters from '#lib/AdvancedFilters.svelte';
+  import { plural, shortDate } from '#lib/format.js';
+  import { advancedCount } from '#lib/presets.js';
+  import QuickFilters from '#lib/QuickFilters.svelte';
+  import RoleCard from '#lib/RoleCard.svelte';
+  import { defaults, loadSettings, saveSettings } from '#lib/settings.js';
+  import type { Outcome, ScreenedItem } from '#lib/types.js';
+  import { onMount } from 'svelte';
+  import { screen } from '../../../src/screen.ts';
+
+  let { data } = $props();
+
+  const TABS: { verdict: Outcome; label: string; blurb: string }[] = [
+    { verdict: 'pass', label: 'Pass', blurb: 'Every requirement the posting states fits your filters.' },
+    { verdict: 'stretch', label: 'Stretch', blurb: 'Close, or resting on a quote to check by hand.' },
+    { verdict: 'fail', label: 'Fail', blurb: 'At least one stated requirement rules it out, with the quote that says so.' },
+  ];
+
+  // The tab lives in the URL (?verdict=stretch), so a view can be linked to and survives a reload.
+  const tab = $derived(TABS.find((t) => t.verdict === page.url.searchParams.get('verdict')) ?? TABS[0]);
+  let query = $state('');
+  let newOnly = $state(false);
+  let moreOpen = $state(false);
+
+  // Filters live in this browser: defaults on the server render, the saved settings once the page loads.
+  let profile = $state(defaults());
+  let loaded = $state(false);
+  const moreCount = $derived(advancedCount(profile, defaults()));
+  onMount(() => {
+    profile = loadSettings();
+    loaded = true;
+  });
+  $effect(() => {
+    if (loaded) saveSettings($state.snapshot(profile));
+  });
+
+  const items = $derived(data.configured ? data.items : []);
+  const today = $derived(data.configured ? data.today : '');
+  const verifiedSets = $derived(items.map((i) => new Set(i.verified)));
+  const screened: ScreenedItem[] = $derived.by(() => {
+    const now = new Date();
+    return items
+      .map((item, n) => ({ ...item, ...screen(item.extraction, item, profile, (q) => q !== null && verifiedSets[n].has(q), now) }))
+      .sort((a, b) => b.score - a.score || b.firstSeen.localeCompare(a.firstSeen));
+  });
+  const count = (v: Outcome) => screened.filter((i) => i.verdict === v).length;
+  const newToday = $derived(items.filter((i) => i.firstSeen === today).length);
+  const shown = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    return screened.filter(
+      (i) =>
+        i.verdict === tab.verdict &&
+        (!newOnly || i.firstSeen === today) &&
+        `${i.title} ${i.company} ${i.location}`.toLowerCase().includes(q),
+    );
+  });
+</script>
+
+<header class="mb-8">
+  <h1 class="text-3xl font-bold tracking-tight">Engineering Leadership Board</h1>
+  <p class="mt-1 text-stone-500 dark:text-stone-400">
+    Engineering leadership roles, remote first, screened on what the posting requires, not just the title.
+    {#if data.configured && data.checked}
+      Checked {shortDate(data.checked)}: {plural(items.length, 'open role')}, {newToday} new today.
+    {/if}
+  </p>
+</header>
+
+{#if !data.configured}
+  <p class="py-10 text-center text-stone-500 dark:text-stone-400">
+    No database configured. Set <code>DATABASE_URL</code> in the repo's <code>.env</code>, then run the pipeline
+    (<code>bun src/run.ts</code>) to fill the board.
+  </p>
+{:else}
+  <section class="mb-6 rounded-xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+    <QuickFilters bind:profile />
+    <div class="mt-4 flex items-center justify-between border-t border-stone-200 pt-3 text-sm dark:border-stone-800">
+      <button
+        type="button"
+        class="font-medium text-blue-700 hover:underline dark:text-blue-400"
+        aria-expanded={moreOpen}
+        onclick={() => (moreOpen = !moreOpen)}
+      >
+        {moreOpen ? 'Fewer filters' : 'More filters'}{moreCount ? ` (${moreCount} set)` : ''}
+      </button>
+      <span class="flex items-center gap-4 text-stone-500 dark:text-stone-400">
+        <span class="hidden sm:inline">Saved in this browser only</span>
+        <button type="button" class="hover:underline" onclick={() => (profile = defaults())}>Reset</button>
+      </span>
+    </div>
+    {#if moreOpen}
+      <div class="mt-5">
+        <AdvancedFilters bind:profile />
+      </div>
+    {/if}
+  </section>
+
+  <div>
+      <nav class="mb-3 flex gap-1 border-b border-stone-200 dark:border-stone-800">
+        {#each TABS as t}
+          {@const active = t.verdict === tab.verdict}
+          <a
+            href="?verdict={t.verdict}"
+            data-sveltekit-reset="false"
+            aria-current={active ? 'page' : undefined}
+            class="-mb-px border-b-2 px-3 py-2 {active
+              ? 'border-stone-900 font-semibold text-stone-900 dark:border-stone-100 dark:text-stone-100'
+              : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'}"
+          >
+            {t.label}<span class="ml-1.5 rounded-full bg-stone-200 px-2 py-px text-xs dark:bg-stone-800">{count(t.verdict)}</span>
+          </a>
+        {/each}
+      </nav>
+
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <p class="text-sm text-stone-500 dark:text-stone-400">{tab.blurb}</p>
+        <div class="flex w-full items-center gap-3 text-sm sm:w-auto">
+          <label class="flex items-center gap-2 whitespace-nowrap"><input type="checkbox" bind:checked={newOnly} /> New today</label>
+          <input type="search" class="field sm:w-56" bind:value={query} placeholder="Search title, company, location" aria-label="Search" />
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        {#each shown as role (role.id)}
+          <RoleCard {role} {today} />
+        {:else}
+          <p class="py-10 text-center text-stone-500 dark:text-stone-400">
+            {items.length ? 'No roles match.' : 'No roles yet. Run the pipeline to fill the board.'}
+          </p>
+        {/each}
+      </div>
+  </div>
+{/if}
+
+<footer class="mt-12 border-t border-stone-200 pt-4 text-[13px] text-stone-500 dark:border-stone-800 dark:text-stone-400">
+  Every listing links to the employer's own posting, re-checked daily. Confirm details there before applying. Each
+  reason shows the sentence it came from; a quote not found in the posting is flagged. Your filters stay in this
+  browser. Company list includes the
+  <a class="underline" href="https://datahub.io/lastroundai-hiring-data/lastroundai-hiring-data">LastRound AI ATS directory</a> (CC BY
+  4.0). City locations from <a class="underline" href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Inspired by
+  <a class="underline" href="https://jobs.soundherald.com/">SoundHerald's VP Talent Board</a>.
+</footer>

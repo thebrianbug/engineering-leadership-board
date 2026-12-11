@@ -27,7 +27,7 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - name: Install
         run: bun install --frozen-lockfile
@@ -68,7 +68,7 @@ jobs:
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       VERCEL_CLI_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - name: Install
         run: bun install --frozen-lockfile
@@ -87,19 +87,21 @@ jobs:
         if: vars.VERCEL_PROJECT_ID != ''
         run: bun install --frozen-lockfile
         working-directory: web
+      # The CLI is pinned (here and below): Vercel ships several releases a week, and an unpinned one could break
+      # deploys with no change here. Bump all three together.
       - name: Pull Vercel settings and environment
         if: vars.VERCEL_PROJECT_ID != ''
         timeout-minutes: 2
-        run: bunx vercel pull --yes --environment production --token=${{ secrets.VERCEL_TOKEN }}
+        run: bunx vercel@69.0.0 pull --yes --environment production --token=${{ secrets.VERCEL_TOKEN }}
         working-directory: web
       # Built here rather than by Vercel, because the board imports the screen from ../src.
       - name: Build for Vercel
         if: vars.VERCEL_PROJECT_ID != ''
         timeout-minutes: 5
-        run: bunx vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        run: bunx vercel@69.0.0 build --prod --token=${{ secrets.VERCEL_TOKEN }}
         working-directory: web
       - name: Deploy to Vercel
         if: vars.VERCEL_PROJECT_ID != ''
         timeout-minutes: 3
-        run: bunx vercel deploy --prebuilt --prod --yes --token=${{ secrets.VERCEL_TOKEN }}
+        run: bunx vercel@69.0.0 deploy --prebuilt --prod --yes --token=${{ secrets.VERCEL_TOKEN }}
         working-directory: web

@@ -2,7 +2,13 @@
   import { plural, shortDate } from '#lib/format.js';
   import type { Reason, ScreenedItem } from '#lib/types.js';
 
-  let { role, today }: { role: ScreenedItem; today: string } = $props();
+  // `role` is the best-fitting posting of a role; `others` are the same role's postings in other locations (src/group.ts).
+  let {
+    role,
+    others = [],
+    firstSeen = role.firstSeen,
+    today,
+  }: { role: ScreenedItem; others?: ScreenedItem[]; firstSeen?: string; today: string } = $props();
 
   const MARK: Record<Reason['outcome'], string> = { pass: '✓', stretch: '~', fail: '✗', info: '•' };
   const TONE: Record<Reason['outcome'], string> = {
@@ -22,7 +28,7 @@
   );
   // Labels worth seeing at a glance (hybrid, contract, a clearance required); the posted date already shows.
   const notes = $derived(role.reasons.filter((r) => r.outcome === 'info' && r.rule !== 'age').map((r) => r.note));
-  const isNew = $derived(role.firstSeen === today);
+  const isNew = $derived(firstSeen === today);
   const meta = $derived([role.company, role.location, role.comp].filter(Boolean));
 </script>
 
@@ -43,6 +49,23 @@
       <div class="text-sm text-stone-500 dark:text-stone-400">
         {#each meta as m, i}{#if i}<span class="mx-1.5">·</span>{/if}{m}{/each}
       </div>
+      {#if others.length}
+        <details class="mt-1 text-sm">
+          <summary class="cursor-pointer text-stone-500 dark:text-stone-400">+{plural(others.length, 'more location')}</summary>
+          <ul class="mt-1.5 space-y-1">
+            {#each others as o (o.id)}
+              <li class="flex gap-2">
+                <span class="w-3.5 flex-none text-center font-bold {TONE[o.verdict]}" title={o.verdict}>{MARK[o.verdict]}</span>
+                <span
+                  ><a class="hover:text-blue-700 hover:underline dark:hover:text-blue-400" href={o.url} target="_blank" rel="noopener"
+                    >{o.location}</a
+                  >{#if o.comp && o.comp !== role.comp}<span class="text-stone-500 dark:text-stone-400"> · {o.comp}</span>{/if}</span
+                >
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
     </div>
     <div class="text-[13px] whitespace-nowrap text-stone-500 sm:text-right dark:text-stone-400">
       Confirmed {shortDate(role.lastSeen)}{#if role.postedAt}<br />Posted {shortDate(role.postedAt)}{/if}

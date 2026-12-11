@@ -8,6 +8,7 @@
   import { defaults, loadSettings, saveSettings } from '#lib/settings.js';
   import type { Outcome, ScreenedItem } from '#lib/types.js';
   import { onMount } from 'svelte';
+  import { groupRoles } from '../../../src/group.ts';
   import { screen } from '../../../src/screen.ts';
 
   let { data } = $props();
@@ -45,15 +46,18 @@
       .map((item, n) => ({ ...item, ...screen(item.extraction, item, profile, (q) => q !== null && verifiedSets[n].has(q), now) }))
       .sort((a, b) => b.score - a.score || b.firstSeen.localeCompare(a.firstSeen));
   });
-  const count = (v: Outcome) => screened.filter((i) => i.verdict === v).length;
-  const newToday = $derived(items.filter((i) => i.firstSeen === today).length);
+  // One row per role: a title posted once per city is one row listing its locations (src/group.ts). A row sits in the
+  // tab of its best-fitting posting.
+  const roles = $derived(groupRoles(screened));
+  const count = (v: Outcome) => roles.filter((r) => r.lead.verdict === v).length;
+  const newToday = $derived(roles.filter((r) => r.firstSeen === today).length);
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return screened.filter(
-      (i) =>
-        i.verdict === tab.verdict &&
-        (!newOnly || i.firstSeen === today) &&
-        `${i.title} ${i.company} ${i.location}`.toLowerCase().includes(q),
+    return roles.filter(
+      (r) =>
+        r.lead.verdict === tab.verdict &&
+        (!newOnly || r.firstSeen === today) &&
+        [r.lead, ...r.others].some((i) => `${i.title} ${i.company} ${i.location}`.toLowerCase().includes(q)),
     );
   });
 </script>
@@ -63,7 +67,7 @@
   <p class="mt-1 text-stone-500 dark:text-stone-400">
     Engineering leadership roles, remote first, screened on what the posting requires, not just the title.
     {#if data.configured && data.checked}
-      Checked {shortDate(data.checked)}: {plural(items.length, 'open role')}, {newToday} new today.
+      Checked {shortDate(data.checked)}: {plural(roles.length, 'open role')}, {newToday} new today.
     {/if}
   </p>
 </header>
@@ -123,8 +127,8 @@
       </div>
 
       <div class="space-y-2.5">
-        {#each shown as role (role.id)}
-          <RoleCard {role} {today} />
+        {#each shown as group (group.key)}
+          <RoleCard role={group.lead} others={group.others} firstSeen={group.firstSeen} {today} />
         {:else}
           <p class="py-10 text-center text-stone-500 dark:text-stone-400">
             {items.length ? 'No roles match.' : 'No roles yet. Run the pipeline to fill the board.'}

@@ -18,7 +18,7 @@
  */
 import { parseArgs } from 'node:util';
 import { sql } from './db.ts';
-import { API_KEY, extract, isAccountFailure, isPermanentFailure, MODEL } from './extract.ts';
+import { API_KEY, extract, isAccountFailure, isPermanentFailure, MODEL, perMinuteLimitWaitMs } from './extract.ts';
 import type { Extraction } from './extraction.ts';
 import { countryCode } from './countries.ts';
 import { locationCountries, postingOffices } from './geo.ts';
@@ -246,34 +246,58 @@ if (!opts['no-extract'] && hasKey) {
   let failed = 0;
   let outOfTime = 0;
   let accountError: unknown = null;
+  let rateLimited = 0;
+  /** Reads one posting and stores the reading with its verified quotes and offices. */
+  const readOne = async (r: Row) => {
+    const e = await extract(toPosting(r));
+    await sql`
+      update postings set extraction = ${e}, extraction_hash = ${r.text_hash},
+        extraction_model = ${MODEL}, extract_error = null, verified_quotes = ${verifiedQuotes(e, toPosting(r))},
+        offices = ${postingOffices(r.location, e.remote.office_cities, r.text)}
+      where id = ${r.id}`;
+  };
+  /**
+   * Permanent failures are marked as attempted so the same text isn't paid for again; anything else leaves
+   * extraction_hash alone and the next run retries it. An account problem stops the rest of the run.
+   */
+  const recordFailure = async (r: Row, err: unknown) => {
+    failed++;
+    if (isAccountFailure(err)) accountError ??= err;
+    if (isPermanentFailure(err)) {
+      await sql`update postings set extract_error = ${String(err)}, extraction_hash = ${r.text_hash} where id = ${r.id}`;
+    } else {
+      await sql`update postings set extract_error = ${String(err)} where id = ${r.id}`;
+    }
+  };
   // At most EXTRACT_RPM starts in any 60 seconds, four in flight: a small batch runs at once, a long run waits only
-  // when the window is full. The SDK still backs off and retries a stray 429.
+  // when the window is full. If the provider still reports its per-minute limit, every start pauses for the wait it
+  // states and that posting is tried once more.
   const pace = pacer(extractRpm);
+  let pauseUntil = 0;
   await mapLimit(pending, 4, async (r) => {
-    if (accountError) return; // every other posting would fail the same way
-    // Checked before and after the wait: once time is up, the rest are skipped at once rather than each waiting a slot.
-    if (Date.now() > deadline) return void outOfTime++;
-    await pace();
-    if (Date.now() > deadline) return void outOfTime++;
-    try {
-      const e = await extract(toPosting(r));
-      await sql`
-        update postings set extraction = ${e}, extraction_hash = ${r.text_hash},
-          extraction_model = ${MODEL}, extract_error = null, verified_quotes = ${verifiedQuotes(e, toPosting(r))},
-          offices = ${postingOffices(r.location, e.remote.office_cities, r.text)}
-        where id = ${r.id}`;
-    } catch (err) {
-      failed++;
-      if (isAccountFailure(err)) accountError ??= err;
-      // Permanent failures are marked as attempted so the same text isn't paid for again; anything else leaves
-      // extraction_hash alone and the next run retries it.
-      if (isPermanentFailure(err)) {
-        await sql`update postings set extract_error = ${String(err)}, extraction_hash = ${r.text_hash} where id = ${r.id}`;
-      } else {
-        await sql`update postings set extract_error = ${String(err)} where id = ${r.id}`;
+    for (let attempt = 1; ; attempt++) {
+      if (accountError) return; // every other posting would fail the same way
+      // Checked before and after the waits: once time is up, the rest are skipped at once rather than each waiting.
+      if (Date.now() > deadline) return void outOfTime++;
+      if (pauseUntil > Date.now()) await Bun.sleep(pauseUntil - Date.now());
+      await pace();
+      if (Date.now() > deadline) return void outOfTime++;
+      try {
+        await readOne(r);
+        return;
+      } catch (err) {
+        const wait = perMinuteLimitWaitMs(err);
+        if (wait !== null && attempt === 1) {
+          rateLimited++;
+          pauseUntil = Math.max(pauseUntil, Date.now() + wait + 1000);
+          continue;
+        }
+        await recordFailure(r, err);
+        return;
       }
     }
   });
+  if (rateLimited) console.log(`paused ${rateLimited} times for the provider's per-minute limit`);
   if (accountError) {
     console.warn(`Stopped reading: a problem with the model account or quota, not the postings. They'll be retried next run.\n  ${String(accountError)}`);
   } else if (failed) console.log(`${failed} extractions failed (see postings.extract_error)`);

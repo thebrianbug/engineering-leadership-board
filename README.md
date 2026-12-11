@@ -170,7 +170,7 @@ Two workflows share the work, and never run at the same time:
 
 | Workflow | When | What |
 |---|---|---|
-| `fetch-boards.yml` | Once a day | Applies the schema, fetches the job boards, stores new or changed postings. No model calls |
+| `fetch-boards.yml` | Once a day | Fetches the job boards and stores new or changed postings. No model calls. Migrations run only in the deploy (`ci.yml`), after the tests pass |
 | `read-postings.yml` | Every 30 minutes | Starts up to 10 model calls at once (under the free tier's 15 a minute) and exits: no waiting on the rate limit. 48 runs make at most 480 calls a day, under the free tier's 500. With nothing waiting it exits in about a minute |
 
 Both run on a schedule. In a fork, GitHub keeps scheduled workflows off until you turn them on in the Actions tab: do that after the steps below. Actions can't reach a database on your laptop, so set up a hosted Postgres first. With Supabase (the free plan is enough):

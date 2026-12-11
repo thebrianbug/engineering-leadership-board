@@ -28,13 +28,25 @@ export function isPermanentFailure(err: unknown): boolean {
 }
 
 /**
- * A problem with the account, not the posting: a bad key, no access, no credit, or a quota used up (429 after the
- * SDK's own retries). Some providers send a bad key or no credit as a 400. Every other posting would fail the same
- * way, so the run stops reading.
+ * How long to wait after a per-minute rate limit (a 429 whose message says "per minute"), from the wait the provider
+ * states ("Please retry in 18.1s"), else a minute. Null for anything else, including a daily quota. Gemini's free tier
+ * counts requests its own way, so a run paced under its limit can still trip it now and then.
+ */
+export function perMinuteLimitWaitMs(err: unknown): number | null {
+  if (!(err instanceof OpenAI.APIError) || err.status !== 429 || !/per minute|perminute/i.test(err.message)) return null;
+  const stated = err.message.match(/retry in (\d+(?:\.\d+)?)s\b/i);
+  return stated ? Math.ceil(Number(stated[1]) * 1000) : 60_000;
+}
+
+/**
+ * A problem with the account, not the posting: a bad key, no access, no credit, or a quota used up (a 429 after the
+ * SDK's own retries, unless it's only the per-minute limit). Some providers send a bad key or no credit as a 400.
+ * Every other posting would fail the same way, so the run stops reading.
  */
 export function isAccountFailure(err: unknown): boolean {
   if (!(err instanceof OpenAI.APIError)) return false;
-  if (err.status === 401 || err.status === 402 || err.status === 403 || err.status === 429) return true;
+  if (err.status === 429) return perMinuteLimitWaitMs(err) === null;
+  if (err.status === 401 || err.status === 402 || err.status === 403) return true;
   return /api key|credit balance|billing/i.test(err.message);
 }
 
@@ -63,7 +75,9 @@ Field guidance:
 let client: OpenAI | undefined;
 
 export async function extract(p: Posting): Promise<Extraction> {
-  client ??= new OpenAI({ baseURL: BASE_URL, apiKey: API_KEY, maxRetries: 5 });
+  // Few SDK retries: each is a request the run's pacer doesn't see, so on a rate limit they make it worse. The run
+  // itself waits out a per-minute limit (src/run.ts).
+  client ??= new OpenAI({ baseURL: BASE_URL, apiKey: API_KEY, maxRetries: 2 });
   const response = await client.chat.completions.parse({
     model: MODEL,
     reasoning_effort: 'low',

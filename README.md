@@ -173,7 +173,7 @@ Two workflows share the work, and never run at the same time:
 | `fetch-boards.yml` | Once a day | Applies the schema, fetches the job boards, stores new or changed postings. No model calls |
 | `read-postings.yml` | Every 30 minutes | Starts up to 10 model calls at once (under the free tier's 15 a minute) and exits: no waiting on the rate limit. 48 runs make at most 480 calls a day, under the free tier's 500. With nothing waiting it exits in about a minute |
 
-Both ship with their schedules commented out. Actions can't reach a database on your laptop, so set up a hosted Postgres first. With Supabase (the free plan is enough):
+Both run on a schedule. In a fork, GitHub keeps scheduled workflows off until you turn them on in the Actions tab: do that after the steps below. Actions can't reach a database on your laptop, so set up a hosted Postgres first. With Supabase (the free plan is enough):
 
 1. **Create a project** at [supabase.com](https://supabase.com). Keep the database password.
 2. **Copy the session pooler connection string:** the project's **Connect** button, then **Session pooler**. Use the pooler, not the direct connection: the direct one is IPv6 only, and GitHub's runners don't have IPv6. Put your password into it.
@@ -182,7 +182,7 @@ Both ship with their schedules commented out. Actions can't reach a database on 
 5. **Load companies:** `bun run import-directory` (your `config/seeds.json` too, if you have one). Or, to keep what your local database has already read, copy it over instead, into the empty tables: `docker compose exec -T db pg_dump -U postgres --data-only -t companies -t postings postgres | docker compose exec -T db psql -v ON_ERROR_STOP=1 "$(grep '^DATABASE_URL=' .env | cut -d= -f2-)"`. The local container is the source; the Supabase string comes from `.env`. Only the two tables are copied: the migration history is the new database's own.
 6. **Add the repository secrets and variables** (Settings, Secrets and variables, Actions), or with the GitHub CLI: `gh secret set DATABASE_URL` and `gh secret set GEMINI_API_KEY` (each prompts for the value), and optionally `gh variable set PRIORITY_COUNTRIES --body US`, plus `EXTRA_TITLE_FAMILIES` or `EXTRACT_RPM`.
 7. **Run each once by hand** and read the logs: `gh workflow run fetch-boards.yml`, wait for it, then `gh workflow run read-postings.yml`.
-8. **Uncomment the schedules** in both files and push.
+8. **Turn on the schedules:** in a fork, enable the workflows in the Actions tab.
 
 On days you want the backlog to move faster, run `bun run daily --max-minutes=40` on your machine: whatever it reads is no longer waiting for the Actions. Actions logs are public on a public repo, so runs log counts only. GitHub turns off scheduled workflows after 60 days without repo activity; re-enable them in the Actions tab if the board stops updating.
 

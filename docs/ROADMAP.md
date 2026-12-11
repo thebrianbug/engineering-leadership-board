@@ -64,8 +64,7 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 ### Phase 1: single-reader version (in progress)
 
 - [ ] Set filters on the board (`cd web && bun run dev`), then spot-check those 10 verdicts by hand; every disagreement becomes a test case or a prompt fix
-- [ ] Work through the directory (imported 2026-12-10): a batch of 500 companies per run, about 20 runs; spot-check what the first batches turn up
-- [ ] Turn on the schedules: uncomment them in `fetch-boards.yml` and `read-postings.yml`. Supabase, the secrets, and the CI deploy are set up, and one manual run of each workflow passed (2026-12-10)
+- [ ] Work through the directory (imported 2026-12-10): the daily fetch checks a batch of 500, so about 19 more days from 2026-12-11; spot-check what the first batches turn up
 - [ ] Show a role posted once per city as one row ("13 locations"), screened on all its locations: group by company and title. One company's 6 roles across 13 countries became 78 rows (2026-12-10). Do before sharing the board publicly
 - [ ] After the spot-check, count how often each rule fires; cut any that never fires or fires wrongly
 - [ ] One week of daily runs, then judge against the done criterion

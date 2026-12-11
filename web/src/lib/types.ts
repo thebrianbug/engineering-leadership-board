@@ -20,7 +20,7 @@ export interface BoardItem {
   /** The extraction's quotes that the pipeline found in the posting text. */
   verified: string[];
   /** Office coordinates placed by the pipeline (src/geo.ts). */
-  offices: { name: string; lat: number; lon: number }[];
+  offices: { name: string; lat: number; lon: number; country?: string }[];
 }
 
 export type ScreenedItem = BoardItem & Screen;

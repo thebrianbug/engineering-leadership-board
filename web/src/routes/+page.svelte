@@ -8,7 +8,7 @@
   import { defaults, loadSettings, saveSettings } from '#lib/settings.js';
   import type { Outcome, ScreenedItem } from '#lib/types.js';
   import { onMount } from 'svelte';
-  import { groupRoles } from '../../../src/group.ts';
+  import { groupRoles, inCountries } from '../../../src/group.ts';
   import { screen } from '../../../src/screen.ts';
 
   let { data } = $props();
@@ -47,8 +47,8 @@
       .sort((a, b) => b.score - a.score || b.firstSeen.localeCompare(a.firstSeen));
   });
   // One row per role: a title posted once per city is one row listing its locations (src/group.ts). A row sits in the
-  // tab of its best-fitting posting.
-  const roles = $derived(groupRoles(screened));
+  // tab of its best-fitting posting; between equal verdicts, a posting in the reader's countries leads.
+  const roles = $derived(groupRoles(screened, (i) => inCountries(i, profile.countries)));
   const count = (v: Outcome) => roles.filter((r) => r.lead.verdict === v).length;
   const newToday = $derived(roles.filter((r) => r.firstSeen === today).length);
   const shown = $derived.by(() => {

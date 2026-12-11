@@ -65,7 +65,8 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 
 - [ ] Set filters on the board (`cd web && bun run dev`), then spot-check those 10 verdicts by hand; every disagreement becomes a test case or a prompt fix
 - [ ] Work through the directory (imported 2026-12-10): a batch of 500 companies per run, about 20 runs; spot-check what the first batches turn up
-- [ ] Move to Supabase and turn on the Actions: the eight steps in the README's "Running it in GitHub Actions" (project, session pooler string, migrate, load or copy the data, `.env`, secrets and variables, one manual run of each workflow, then uncomment both schedules)
+- [ ] Turn on the schedules: uncomment them in `fetch-boards.yml` and `read-postings.yml`. Supabase, the secrets, and the CI deploy are set up, and one manual run of each workflow passed (2026-12-10)
+- [ ] Show a role posted once per city as one row ("13 locations"), screened on all its locations: group by company and title. One company's 6 roles across 13 countries became 78 rows (2026-12-10). Do before sharing the board publicly
 - [ ] After the spot-check, count how often each rule fires; cut any that never fires or fires wrongly
 - [ ] One week of daily runs, then judge against the done criterion
 
@@ -75,8 +76,9 @@ What's decided and why, and what's next. Remove steps once they're done; date ev
 - Haiku 5.5 comparison on 50 postings, and a small hand-labeled eval set run before any prompt or model change
 - Greenhouse: list jobs without `content`, then fetch only leadership postings in full (most of each daily download is discarded today)
 - Discovery beyond the directory (Himalayas search, HN "Who is hiring"), resolving each new company to its ATS board
+- Boards that moved: about 13% of the directory's Ashby boards return 404 (95 of 704, 2026-12-10). Re-import a newer directory snapshot, and when a board is gone, try the same name on the other two vendors (several moved to Greenhouse under the same name). Boards on other systems (Workday, a company's own careers page) stay out of reach
 - Signals: funding (SEC EDGAR Form D), leadership moves (news), hiring surges (this board's own daily diffs)
-- Public board: hosting, credit LastRound AI, more location presets
+- Public board: trim or page what the page sends (every posting today), more location presets. Hosting is done (Vercel, deployed by CI)
 
 ## 6. Inspiration
 

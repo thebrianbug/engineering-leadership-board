@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { Extraction } from '../src/extraction.ts';
-import { postingOffices } from '../src/geo.ts';
+import { locationCountries, postingOffices } from '../src/geo.ts';
 import { quotesIn, verifiedQuotes } from '../src/match.ts';
 import type { Profile } from '../src/profile.ts';
 import { screen } from '../src/screen.ts';
@@ -26,7 +26,11 @@ describe.each(fixtures as { posting: Posting; model: string; extraction: unknown
   });
   const e = Extraction.parse(extraction);
   const verified = new Set(verifiedQuotes(e, posting));
-  const role = { ...posting, offices: postingOffices(posting.location, e.remote.office_cities, posting.text) };
+  const role = {
+    ...posting,
+    offices: postingOffices(posting.location, e.remote.office_cities, posting.text),
+    locationCountries: locationCountries(posting.location),
+  };
 
   test('most quotes are found in the posting', () => {
     const quotes = [...new Set(quotesIn(e))];

@@ -85,6 +85,8 @@ export const postings = pgTable.withRLS(
     verified_quotes: jsonb().$type<string[]>(),
     /** From the job board's location and the cities the posting names (src/geo.ts). */
     offices: jsonb().$type<Office[]>(),
+    /** ISO codes of the countries the job board's location names (src/geo.ts); empty when it names none ("Remote"). */
+    location_countries: jsonb().$type<string[]>(),
   },
   (t) => [
     foreignKey({ name: 'postings_company_id_fkey', columns: [t.company_id], foreignColumns: [companies.id] }),

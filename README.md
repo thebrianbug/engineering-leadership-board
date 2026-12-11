@@ -140,7 +140,7 @@ Every pass, stretch, or fail comes from a filter you can change, with one except
 
 | Filter | Fails or stretches on |
 |---|---|
-| Hiring in | Hiring limited to places you can't be hired in (Anywhere: don't check). Also sets your currency |
+| Hiring in | Hiring limited to places you can't be hired in: the countries the posting names, or, when it names none, the countries in the job board's location (a role posted once per country). Anywhere: don't check. Also sets your currency |
 | Work style | Remote, Hybrid, On-site, in any combination (Remote by default). A role of a kind you didn't pick fails; "remote status unclear" stretches unless all three are picked (none picked: don't check) |
 | Near (city or ZIP), within N miles | Shown once Hybrid or On-site is picked: a hybrid or on-site office farther than that fails; one the pipeline couldn't place stretches (no location: don't check). Your location is looked up in your browser and never leaves it |
 | Years leading teams | Years leading asked for: up to yours + 1.5 passes, + 3.5 stretches, more fails if required |

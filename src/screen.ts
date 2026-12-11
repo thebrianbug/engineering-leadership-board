@@ -2,6 +2,7 @@
  * The screen: plain rules that judge one extraction against one reader's profile. No server-only imports, so the
  * board runs it in the browser and re-screens every role whenever the reader changes a setting.
  */
+import { countryCode, countryName } from './countries.ts';
 import type { Extraction } from './extraction.ts';
 import { wordMatch } from './match.ts';
 import { ORG_SIZES, orgSizeFromCount, type OrgSize, type Profile } from './profile.ts';
@@ -16,6 +17,8 @@ export interface ScreenRole {
   location: string;
   /** Office coordinates from the job board's location and cities the posting names (src/geo.ts). Empty = unknown. */
   offices: { name: string; lat: number; lon: number }[];
+  /** ISO codes of the countries the job board's location names (src/geo.ts). Empty = it names none ("Remote"). */
+  locationCountries: string[];
   postedAt: string | null;
 }
 
@@ -119,9 +122,27 @@ export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: V
       }
     }
   }
+  // Where the role hires: the countries the posting's text names decide when it names any. When it names none, the job
+  // board's own location does: a company that posts one remote role once per country ("Thailand", "Vietnam") means
+  // each copy hires there. Region words a reader picks ("Europe", "EMEA") match postings, not job board countries.
   const hireable = [...profile.countries, ...ANYWHERE];
-  if (profile.countries.length > 0 && r.countries.length > 0 && !r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
-    add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
+  if (profile.countries.length > 0 && r.countries.length > 0) {
+    if (!r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
+      add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
+    }
+  } else if (profile.countries.length > 0 && p.locationCountries.length > 0) {
+    const picked = new Set(profile.countries.map(countryCode).filter((c) => c !== null));
+    if (picked.size > 0 && !p.locationCountries.some((c) => picked.has(c))) {
+      // The job board's field, quoted the way the posting text presents it to the model (src/match.ts).
+      const names = p.locationCountries.map(countryName).join(', ');
+      reasons.push({
+        rule: 'location',
+        outcome: 'fail',
+        note: `Posted for ${names}`,
+        quote: `Location (from the job board): ${p.location}`,
+        verified: true,
+      });
+    }
   }
 
   const executive = e.level === 'head' || e.level === 'vp' || e.level === 'svp' || e.level === 'cto';

@@ -8,6 +8,7 @@ export async function loadBoard(sql: postgres.Sql): Promise<{ items: BoardItem[]
       select p.id, p.title, c.name as company, p.location, p.comp, p.url, p.extraction,
         coalesce(p.verified_quotes, '[]'::jsonb) as verified,
         coalesce(p.offices, '[]'::jsonb) as offices,
+        coalesce(p.location_countries, '[]'::jsonb) as "locationCountries",
         to_char(p.first_seen, 'YYYY-MM-DD') as "firstSeen",
         to_char(p.last_seen, 'YYYY-MM-DD') as "lastSeen",
         to_char(p.posted_at, 'YYYY-MM-DD') as "postedAt"

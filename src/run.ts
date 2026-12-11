@@ -20,7 +20,8 @@ import { parseArgs } from 'node:util';
 import { sql } from './db.ts';
 import { API_KEY, extract, isAccountFailure, isPermanentFailure, MODEL } from './extract.ts';
 import type { Extraction } from './extraction.ts';
-import { countryCode, locationCountries, postingOffices } from './geo.ts';
+import { countryCode } from './countries.ts';
+import { locationCountries, postingOffices } from './geo.ts';
 import { verifiedQuotes } from './match.ts';
 import { BoardGoneError, fetchBoard, mapLimit, pacer } from './sources.ts';
 import { sha256 } from './text.ts';
@@ -122,6 +123,7 @@ for (const [i, r] of results.entries()) {
       department: p.department,
       role_function: roleFunction(p.title, p.department),
       region_rank: regionRank(p.location),
+      location_countries: locationCountries(p.location),
       skipped_reason: null,
     }));
   kept += rows.length;
@@ -137,7 +139,7 @@ for (const [i, r] of results.entries()) {
         title = excluded.title, location = excluded.location, workplace = excluded.workplace,
         url = excluded.url, comp = excluded.comp, text = excluded.text, text_hash = excluded.text_hash,
         department = excluded.department, role_function = excluded.role_function, region_rank = excluded.region_rank,
-        skipped_reason = excluded.skipped_reason, last_seen = current_date, closed_on = null`;
+        location_countries = excluded.location_countries, skipped_reason = excluded.skipped_reason, last_seen = current_date, closed_on = null`;
   }
 }
 

@@ -4,6 +4,7 @@
  * Pipeline only: the board never loads this file (the data is several megabytes).
  */
 import cities from 'all-the-cities';
+import { countriesNamed, countryNames } from './countries.ts';
 import { normalizeForMatch } from './match.ts';
 
 export interface Office {
@@ -49,13 +50,6 @@ const ALIASES: Record<string, string> = {
 const US_STATES = new Set(
   'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '),
 );
-/** Country names postings write, to ISO codes (a hint for picking among same-named cities). */
-const COUNTRIES: Record<string, string> = {
-  us: 'US', usa: 'US', 'united states': 'US', 'united states of america': 'US',
-  uk: 'GB', 'united kingdom': 'GB', england: 'GB', scotland: 'GB', 'great britain': 'GB',
-  canada: 'CA', india: 'IN', germany: 'DE', france: 'FR', ireland: 'IE', netherlands: 'NL', spain: 'ES',
-  portugal: 'PT', poland: 'PL', israel: 'IL', australia: 'AU', singapore: 'SG', japan: 'JP', brazil: 'BR', mexico: 'MX',
-};
 
 let index: Map<string, City[]> | undefined;
 function byName(): Map<string, City[]> {
@@ -88,7 +82,7 @@ function place(phrase: string): Office | null {
 
   const hints = rest.map((h) => h.toUpperCase());
   const state = hints.find((h) => US_STATES.has(h));
-  const country = rest.map((h) => COUNTRIES[h]).find(Boolean) ?? (state ? 'US' : undefined);
+  const country = rest.map((h) => countryNames().get(h)).find(Boolean) ?? (state ? 'US' : undefined);
   const fits = (c: City) => (!country || c.country === country) && (!state || c.adminCode === state);
   const best = candidates.find(fits);
   if (!best || (!country && best.population < 100_000)) return null;
@@ -114,27 +108,12 @@ export function placeOffices(location: string): Office[] {
   return found;
 }
 
-/** An ISO code from a code or a country name as postings write it ("US", "USA", "United Kingdom"); null if unknown. */
-export function countryCode(name: string): string | null {
-  const k = key(name);
-  if (COUNTRIES[k]) return COUNTRIES[k];
-  return /^[a-z]{2}$/.test(k) ? k.toUpperCase() : null;
-}
-
 /**
  * The countries a job board location names, from country words ("Remote (US-based)", "Remote, Poland") and the
  * cities it places ("SG - Singapore", "San Francisco, CA"). Empty means it doesn't say ("Remote", "EMEA").
  */
 export function locationCountries(location: string): string[] {
-  const found = new Set(placeOffices(location).map((o) => o.country));
-  const words = key(location).split(' ');
-  for (let n = 1; n <= 4; n++) {
-    for (let i = 0; i + n <= words.length; i++) {
-      const code = COUNTRIES[words.slice(i, i + n).join(' ')];
-      if (code) found.add(code);
-    }
-  }
-  return [...found];
+  return [...new Set([...placeOffices(location).map((o) => o.country), ...countriesNamed(location)])];
 }
 
 /**

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "21ecfe1f-5102-4d10-81e9-08ca7b32f8b4",
+  "prevIds": [
+    "9e0c51f2-538f-48b3-83d4-0d31538cb9be"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "postings",
+        "location_countries"
+      ],
+      "writes": [
+        "s|col|public.postings.location_countries",
+        "n|col|public.postings.location_countries",
+        "e|col|public.postings.location_countries"
+      ],
+      "reads": [
+        "n|tbl|public.postings",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "postings",
+        "name": "location_countries",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

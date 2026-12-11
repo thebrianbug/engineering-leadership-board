@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import type { Extraction } from '../src/extraction.ts';
-import { postingOffices } from '../src/geo.ts';
+import { locationCountries, postingOffices } from '../src/geo.ts';
 import { verifiedQuotes } from '../src/match.ts';
 import { orgSizeFromCount, type Profile } from '../src/profile.ts';
 import { screen as screenRole } from '../src/screen.ts';
 import type { Posting } from '../src/types.ts';
 import { reader } from './reader.ts';
 
-/** Screens the way the board does: the pipeline lists the verified quotes and places the offices; the screen uses both. */
+/** Screens the way the board does: the pipeline lists the verified quotes, places the offices, and reads the location's countries. */
 function screen(e: Extraction, p: Posting, profile: Profile, now?: Date) {
   const verified = new Set(verifiedQuotes(e, p));
   const offices = postingOffices(p.location, e.remote.office_cities, p.text);
-  return screenRole(e, { ...p, offices }, profile, (q) => q !== null && verified.has(q), now);
+  return screenRole(e, { ...p, offices, locationCountries: locationCountries(p.location) }, profile, (q) => q !== null && verified.has(q), now);
 }
 
 /**
@@ -418,5 +418,47 @@ describe('verified quotes', () => {
       required_certifications: [{ name: 'PMP', kind: 'certification', quote: 'You will lead 3 teams.' }],
     });
     expect(verifiedQuotes(e, p).sort()).toEqual(['Director of Engineering', 'We are  fully remote.', 'You will lead 3 teams.']);
+  });
+});
+
+// A real run: a company posted each remote manager role once per country ("Thailand", "Vietnam", "United States"),
+// all copies with one text that names no country. Every copy passed for a reader hiring only in the US.
+describe('where the job board says the role is posted', () => {
+  const remoteNoCountry = ex({ remote: { type: 'fully_remote', countries: [], office_cities: [], quote: 'This is a fully remote role.' } });
+  const text = 'This is a fully remote role. You will lead a team of engineers.';
+  const fails = (location: string, e = remoteNoCountry, profile = reader) =>
+    screen(e, posting(text, { location }), profile).reasons.filter((r) => r.rule === 'location' && r.outcome === 'fail');
+
+  test('a copy posted for another country fails, quoting the job board field', () => {
+    const [f] = fails('Thailand');
+    expect(f.note).toBe('Posted for Thailand');
+    expect(f.quote).toBe('Location (from the job board): Thailand');
+    expect(f.verified).toBe(true);
+    expect(screen(remoteNoCountry, posting(text, { location: 'Thailand' }), reader).verdict).toBe('fail');
+  });
+
+  test("the copy posted for the reader's country passes", () => {
+    expect(fails('United States')).toEqual([]);
+    expect(fails('Remote, USA')).toEqual([]);
+    expect(fails('New York, NY')).toEqual([]);
+  });
+
+  test('a location that names no country is not judged', () => {
+    for (const location of ['Remote', 'Worldwide', 'EMEA', 'Remote - North America']) expect(fails(location)).toEqual([]);
+  });
+
+  test('US states named like countries stay in the US', () => {
+    expect(fails('Atlanta, Georgia')).toEqual([]);
+    expect(fails('Albuquerque, New Mexico')).toEqual([]);
+  });
+
+  test("the posting's own words decide when they name countries", () => {
+    const usInText = ex({ remote: { type: 'fully_remote', countries: ['US'], office_cities: [], quote: 'This is a fully remote role.' } });
+    expect(fails('Thailand', usInText)).toEqual([]);
+  });
+
+  test('a reader with no countries, or only region words, is not judged on the job board location', () => {
+    expect(fails('Thailand', remoteNoCountry, { ...reader, countries: [] })).toEqual([]);
+    expect(fails('Thailand', remoteNoCountry, { ...reader, countries: ['Europe', 'EMEA'] })).toEqual([]);
   });
 });

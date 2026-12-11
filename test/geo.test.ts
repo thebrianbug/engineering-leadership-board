@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { countryCode, locationCountries, placeOffices, postingOffices } from '../src/geo.ts';
+import { countryCode } from '../src/countries.ts';
+import { locationCountries, placeOffices, postingOffices } from '../src/geo.ts';
 
 const names = (location: string) => placeOffices(location).map((o) => o.name);
 

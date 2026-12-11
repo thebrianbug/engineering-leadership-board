@@ -21,6 +21,8 @@ export interface BoardItem {
   verified: string[];
   /** Office coordinates placed by the pipeline (src/geo.ts). */
   offices: { name: string; lat: number; lon: number; country?: string }[];
+  /** ISO codes of the countries the job board's location names, from the pipeline (src/geo.ts). */
+  locationCountries: string[];
 }
 
 export type ScreenedItem = BoardItem & Screen;

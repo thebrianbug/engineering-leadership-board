@@ -95,3 +95,55 @@ export function countryName(code: string): string {
   display ??= new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' });
   return display.of(code) ?? code;
 }
+
+const codes = (list: string) => new Set(list.split(' '));
+const EU = codes('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE');
+const EEA = new Set([...EU, 'IS', 'LI', 'NO']);
+const EUROPE = new Set([...EEA, ...codes('GB CH AL AD BA BY XK MD MC ME MK RU SM RS UA VA GI FO IM JE GG AX')]);
+const NORTH_AMERICA = codes('US CA MX');
+const LATIN_AMERICA = codes('MX GT BZ HN SV NI CR PA CU DO HT PR JM TT BB BS CO VE EC PE BO CL AR UY PY BR GY SR');
+const AMERICAS = new Set([...NORTH_AMERICA, ...LATIN_AMERICA, ...codes('AG DM GD KN LC VC AW CW BM KY TC VG VI GF GP MQ')]);
+const APAC = codes(
+  'CN HK MO TW JP KR KP MN SG MY ID TH VN PH KH LA MM BN TL IN PK BD LK NP BT MV AU NZ PG FJ SB VU WS TO KI NR TV FM MH PW NC PF GU MP',
+);
+
+let regions: [string, { label: string; codes: Set<string> }][] | undefined;
+/** Region words job boards use, normalized, to the countries in them. EMEA is every country outside the Americas and APAC. */
+function regionTable() {
+  if (regions) return regions;
+  const all = new Set(countryNames().values());
+  const emea = new Set([...all].filter((c) => !AMERICAS.has(c) && !APAC.has(c)));
+  const region = (label: string, set: Set<string>) => ({ label, codes: set });
+  const eu = region('European Union', EU);
+  const latam = region('Latin America', LATIN_AMERICA);
+  const apac = region('APAC', APAC);
+  return (regions = [
+    ['european union', eu], ['eu', eu], ['eea', region('EEA', EEA)], ['europe', region('Europe', EUROPE)],
+    ['emea', region('EMEA', emea)], ['apac', apac], ['asia pacific', apac], ['asia', region('Asia', APAC)],
+    ['latam', latam], ['latin america', latam], ['south america', latam], ['central america', latam],
+    ['north america', region('North America', NORTH_AMERICA)], ['americas', region('Americas', AMERICAS)],
+  ]);
+}
+
+/**
+ * The regions a job board location names ("Remote - Europe", "EMEA", "LatAm"), each with the countries in it, longest
+ * phrase first. Approximate at the edges (is Turkey in "Europe"?), which is why a role is only failed on a region
+ * that contains none of the reader's countries.
+ */
+export function regionsNamed(text: string): { label: string; codes: Set<string> }[] {
+  const words = countryKey(text).split(' ').filter(Boolean);
+  const table = new Map(regionTable());
+  const found: { label: string; codes: Set<string> }[] = [];
+  for (let i = 0; i < words.length; ) {
+    let matched = 0;
+    for (let n = Math.min(2, words.length - i); n >= 1 && !matched; n--) {
+      const r = table.get(words.slice(i, i + n).join(' '));
+      if (r) {
+        if (!found.includes(r)) found.push(r);
+        matched = n;
+      }
+    }
+    i += matched || 1;
+  }
+  return found;
+}

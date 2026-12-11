@@ -443,8 +443,32 @@ describe('where the job board says the role is posted', () => {
     expect(fails('New York, NY')).toEqual([]);
   });
 
-  test('a location that names no country is not judged', () => {
-    for (const location of ['Remote', 'Worldwide', 'EMEA', 'Remote - North America']) expect(fails(location)).toEqual([]);
+  test('a location that names no country or region is not judged', () => {
+    for (const location of ['Remote', 'Worldwide', 'Anywhere']) expect(fails(location)).toEqual([]);
+  });
+
+  // Real cases (2026-12-11): "Remote - European Union" and "Remote - Europe" passed a US reader, because the
+  // location named a region, not a country.
+  test('a copy posted for a region the reader is outside fails', () => {
+    for (const [location, region] of [
+      ['Remote - European Union', 'European Union'],
+      ['Remote - Europe', 'Europe'],
+      ['EMEA', 'EMEA'],
+      ['Remote, APAC', 'APAC'],
+      ['LatAm (Remote)', 'Latin America'],
+    ]) {
+      const [f] = fails(location);
+      expect(f?.note).toBe(`Posted for ${region}`);
+      expect(f?.quote).toBe(`Location (from the job board): ${location}`);
+    }
+  });
+
+  test("a region that includes the reader's country passes", () => {
+    for (const location of ['Remote - North America', 'Americas', 'US or Europe', 'Remote (US, EU)']) expect(fails(location)).toEqual([]);
+    const inGermany = { ...reader, countries: ['Germany'] };
+    expect(fails('Remote - Europe', remoteNoCountry, inGermany)).toEqual([]);
+    expect(fails('EMEA', remoteNoCountry, inGermany)).toEqual([]);
+    expect(fails('Remote - North America', remoteNoCountry, inGermany)).toHaveLength(1);
   });
 
   test('US states named like countries stay in the US', () => {
@@ -455,6 +479,22 @@ describe('where the job board says the role is posted', () => {
   test("the posting's own words decide when they name countries", () => {
     const usInText = ex({ remote: { type: 'fully_remote', countries: ['US'], office_cities: [], quote: 'This is a fully remote role.' } });
     expect(fails('Thailand', usInText)).toEqual([]);
+  });
+
+  // Real case (2026-12-11): a company posted one role for Brazil and one for Argentina and Uruguay. The model gave the
+  // second the first one's country and quote, so the quote didn't verify and the role landed in Stretch.
+  test("when the posting's countries rest on a quote that isn't there, the job board location decides", () => {
+    const wrongCopy = ex({
+      remote: { type: 'fully_remote', countries: ['Brazil'], office_cities: [], quote: 'Title: Engineering Manager (BR based only)' },
+    });
+    const copyText = 'Engineering Manager (AR/UY based only). This is a fully remote role.';
+    const located = (location: string) => screen(wrongCopy, posting(copyText, { location }), reader).reasons.filter((r) => r.rule === 'location');
+    const [f] = located('Argentina/Uruguay (Remote)');
+    expect(f.outcome).toBe('fail');
+    expect(f.note).toBe('Posted for Argentina, Uruguay');
+    expect(located('Remote, United States')).toEqual([]);
+    // With nothing on the job board to go by, it stays a check by hand.
+    expect(located('Remote').map((r) => r.outcome)).toEqual(['stretch']);
   });
 
   test('a reader with no countries, or only region words, is not judged on the job board location', () => {

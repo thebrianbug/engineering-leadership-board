@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { parseCsvLine, parseDirectory } from '../src/directory.ts';
+import { isDemoBoard, parseCsvLine, parseDirectory } from '../src/directory.ts';
 import { mapLimit, pacer, parseBoard } from '../src/sources.ts';
 import { isLeadershipTitle } from '../src/titles.ts';
 import type { Ats, Company } from '../src/types.ts';
@@ -60,6 +60,18 @@ describe('LastRound directory', () => {
 
   test('doubled quotes inside a quoted field', () => {
     expect(parseCsvLine('ashby,"The ""Best"" Co",best,2026-07-12')).toEqual(['ashby', 'The "Best" Co', 'best', '2026-07-12']);
+  });
+
+  // Real case (2026-12-11): the directory lists ATS vendors' demo and test boards, and one showed made-up roles on the board.
+  test('demo and test boards are left out, real companies with similar names kept', () => {
+    for (const slug of ['ashby-embed-demo-org', 'leverdemo', 'leverdemo-8', 'demo', 'example', 'agodasandbox', 'imcsandbox33', 'test', 'test1', 'testboard', 'testcompany', 'tester', 'testing', 'wekatest']) {
+      expect(isDemoBoard(slug)).toBe(true);
+    }
+    for (const slug of ['sandboxaq', 'sandboxvr', 'testgorilla', 'testlio', 'democracyforward', 'finitestate']) {
+      expect(isDemoBoard(slug)).toBe(false);
+    }
+    const rows = parseDirectory('ats_vendor,company_name,board_slug,last_crawled\nlever,Lever Demo,leverdemo,2026-08-01\nashby,Real Co,realco,2026-08-01');
+    expect(rows.map((r) => r.slug)).toEqual(['realco']);
   });
 
   test('fails loudly if the columns change', () => {

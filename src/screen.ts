@@ -2,7 +2,7 @@
  * The screen: plain rules that judge one extraction against one reader's profile. No server-only imports, so the
  * board runs it in the browser and re-screens every role whenever the reader changes a setting.
  */
-import { countryCode, countryName } from './countries.ts';
+import { countryCode, countryName, regionsNamed } from './countries.ts';
 import type { Extraction } from './extraction.ts';
 import { wordMatch } from './match.ts';
 import { ORG_SIZES, orgSizeFromCount, type OrgSize, type Profile } from './profile.ts';
@@ -124,17 +124,19 @@ export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: V
   }
   // Where the role hires: the countries the posting's text names decide when it names any. When it names none, the job
   // board's own location does: a company that posts one remote role once per country ("Thailand", "Vietnam") means
-  // each copy hires there. Region words a reader picks ("Europe", "EMEA") match postings, not job board countries.
+  // each copy hires there, and so does a region it names ("Remote - Europe"), if the region holds none of the reader's
+  // countries. The job board's location also decides when the posting's countries rest on a quote that isn't in the
+  // posting. Region words a reader picks ("Europe", "EMEA") match postings' words only.
   const hireable = [...profile.countries, ...ANYWHERE];
-  if (profile.countries.length > 0 && r.countries.length > 0) {
-    if (!r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
-      add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
-    }
-  } else if (profile.countries.length > 0 && p.locationCountries.length > 0) {
+  /** Judges the job board's location: false when it names no country or region, or the reader picked none. */
+  const judgedByBoard = (): boolean => {
     const picked = new Set(profile.countries.map(countryCode).filter((c) => c !== null));
-    if (picked.size > 0 && !p.locationCountries.some((c) => picked.has(c))) {
+    const regions = regionsNamed(p.location);
+    if (picked.size === 0 || (p.locationCountries.length === 0 && regions.length === 0)) return false;
+    const hires = p.locationCountries.some((c) => picked.has(c)) || regions.some((g) => [...picked].some((c) => g.codes.has(c)));
+    if (!hires) {
       // The job board's field, quoted the way the posting text presents it to the model (src/match.ts).
-      const names = p.locationCountries.map(countryName).join(', ');
+      const names = [...p.locationCountries.map(countryName), ...regions.map((g) => g.label)].join(', ');
       reasons.push({
         rule: 'location',
         outcome: 'fail',
@@ -143,6 +145,14 @@ export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: V
         verified: true,
       });
     }
+    return true;
+  };
+  if (profile.countries.length > 0 && r.countries.length > 0) {
+    if (!r.countries.some((c) => hireable.some((k) => wordMatch(c, k)))) {
+      if (verify(r.quote) || !judgedByBoard()) add('location', 'fail', `Limited to ${r.countries.join(', ')}`, r.quote);
+    }
+  } else if (profile.countries.length > 0) {
+    judgedByBoard();
   }
 
   const executive = e.level === 'head' || e.level === 'vp' || e.level === 'svp' || e.level === 'cto';

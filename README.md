@@ -78,7 +78,7 @@ The run prints how many boards it fetched, how many leadership postings it kept,
 bun run board            # http://localhost:5173
 ```
 
-Pick where you can be hired, your years leading teams, and the levels you want; the rest is under "More filters". Your filters are saved in this browser. Before trusting the verdicts, open a few roles and check the reasons against the posting itself.
+Pick where you can be hired, your years leading teams, and the levels you want; the rest is under "More filters". Your filters are saved in this browser. Star a role to keep it at the top of its tab, or hide it to clear it out; both are saved in this browser too, by role, so they cover every location a company posts it in. Before trusting the verdicts, open a few roles and check the reasons against the posting itself.
 
 ### 7. Go wider
 
@@ -130,7 +130,7 @@ companies ─► fetch boards ─► title prefilter ─► store + diff ─► 
 
 Quick filters on top, more behind "More filters"; Pass, Stretch, and Fail tabs with counts; search; a "New today" badge and filter; "Confirmed" and posted dates; and each role's reasons with their quotes, linking to the employer's own posting. The tab is in the URL (`?verdict=stretch`).
 
-Filters are saved in your browser (`localStorage`) and never sent anywhere: the server holds no reader data. The board is SvelteKit 3 with Tailwind 4, reading Postgres through [postgres.js](https://github.com/porsager/postgres) rather than Bun's `SQL`, so it runs on any Node host (Node 22.17 or later). It isn't deployed anywhere yet.
+Filters, stars, and hidden roles are saved in your browser (`localStorage`) and never sent anywhere: the server holds no reader data. The board is SvelteKit 3 with Tailwind 4, reading Postgres through [postgres.js](https://github.com/porsager/postgres) rather than Bun's `SQL`, so it runs on any Node host (Node 22.17 or later). It isn't deployed anywhere yet.
 
 ## Your filters
 

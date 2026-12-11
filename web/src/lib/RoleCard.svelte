@@ -1,5 +1,6 @@
 <script lang="ts">
   import { plural, shortDate } from '#lib/format.js';
+  import type { Mark } from '#lib/marks.js';
   import type { Reason, ScreenedItem } from '#lib/types.js';
 
   // `role` is the best-fitting posting of a role; `others` are the same role's postings in other locations (src/group.ts).
@@ -8,7 +9,17 @@
     others = [],
     firstSeen = role.firstSeen,
     today,
-  }: { role: ScreenedItem; others?: ScreenedItem[]; firstSeen?: string; today: string } = $props();
+    mark,
+    onmark,
+  }: {
+    role: ScreenedItem;
+    others?: ScreenedItem[];
+    firstSeen?: string;
+    today: string;
+    /** The reader's star or hide on this role, kept in their browser. */
+    mark?: Mark;
+    onmark?: (mark: Mark | null) => void;
+  } = $props();
 
   const MARK: Record<Reason['outcome'], string> = { pass: '✓', stretch: '~', fail: '✗', info: '•' };
   const TONE: Record<Reason['outcome'], string> = {
@@ -67,8 +78,30 @@
         </details>
       {/if}
     </div>
-    <div class="text-[13px] whitespace-nowrap text-stone-500 sm:text-right dark:text-stone-400">
-      Confirmed {shortDate(role.lastSeen)}{#if role.postedAt}<br />Posted {shortDate(role.postedAt)}{/if}
+    <div class="flex flex-row-reverse items-start justify-end gap-3 sm:flex-col sm:items-end sm:gap-1">
+      {#if onmark}
+        <div class="flex gap-1 text-[13px]">
+          <button
+            type="button"
+            class="rounded border px-2 py-0.5 {mark === 'star'
+              ? 'border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-500 dark:bg-amber-950 dark:text-amber-300'
+              : 'border-stone-200 text-stone-500 hover:text-stone-900 dark:border-stone-700 dark:text-stone-400 dark:hover:text-stone-100'}"
+            aria-pressed={mark === 'star'}
+            title={mark === 'star' ? 'Remove the star' : 'Star this role to keep it at the top of its tab'}
+            onclick={() => onmark(mark === 'star' ? null : 'star')}>{mark === 'star' ? '★ Starred' : '☆ Star'}</button
+          >
+          <button
+            type="button"
+            class="rounded border border-stone-200 px-2 py-0.5 text-stone-500 hover:text-stone-900 dark:border-stone-700 dark:text-stone-400 dark:hover:text-stone-100"
+            aria-pressed={mark === 'hide'}
+            title={mark === 'hide' ? 'Show this role in its tab again' : 'Hide this role from the Pass, Stretch, and Fail tabs'}
+            onclick={() => onmark(mark === 'hide' ? null : 'hide')}>{mark === 'hide' ? 'Unhide' : 'Hide'}</button
+          >
+        </div>
+      {/if}
+      <div class="text-[13px] whitespace-nowrap text-stone-500 sm:text-right dark:text-stone-400">
+        Confirmed {shortDate(role.lastSeen)}{#if role.postedAt}<br />Posted {shortDate(role.postedAt)}{/if}
+      </div>
     </div>
   </div>
 

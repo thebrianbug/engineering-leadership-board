@@ -178,6 +178,12 @@ describe('screen', () => {
     expect(screen(e, p, reader).verdict).toBe('fail');
     expect(screen(e, p, hybrid).verdict).toBe('pass');
     expect(screen(e, p, hybrid).reasons.find((r) => r.rule === 'remote')).toMatchObject({ outcome: 'info', note: 'Hybrid' });
+    // Real case (2026-12-11): with no home set, hybrid roles across the country passed with nothing saying the
+    // distance went unchecked.
+    expect(screen(e, p, hybrid).reasons.find((r) => r.rule === 'office')).toMatchObject({
+      outcome: 'info',
+      note: 'Office distance not checked: set your home under Work style',
+    });
 
     const jerseyCity = { label: '07302', lat: 40.72, lon: -74.05 };
     const boston = { label: '02139', lat: 42.36, lon: -71.1 };
@@ -298,6 +304,18 @@ describe('screen', () => {
     expect(
       screen(ex({ specialist_background: { area: 'data infrastructure', requirement: 'required', quote: 'Experience building data infrastructure required.' } }), p, reader).verdict,
     ).toBe('pass');
+  });
+
+  // Real case (2026-12-11): a posting accepted "platform, infrastructure, or developer productivity" experience, the
+  // model named the area "platform and infrastructure", and a reader with developer productivity failed.
+  test("a specialty the posting accepts as an alternative counts, from the posting's own words", () => {
+    const quote = 'Experience managing and developing platform, infrastructure, or developer productivity engineers.';
+    const e = ex({ specialist_background: { area: 'platform and infrastructure', requirement: 'required', quote } });
+    const p = posting(quote);
+    expect(screen(e, p, { ...reader, knownSpecialties: ['developer productivity'] }).verdict).toBe('pass');
+    expect(screen(e, p, { ...reader, knownSpecialties: ['embedded systems'] }).verdict).toBe('fail');
+    // Only a quote that really is in the posting counts.
+    expect(screen(e, posting('Platform engineering leadership required.'), { ...reader, knownSpecialties: ['developer productivity'] }).verdict).not.toBe('pass');
   });
 
   test('a rejected role focus fails; others pass', () => {

@@ -120,6 +120,8 @@ export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: V
       } else {
         reasons.push({ rule: 'office', outcome: 'fail', note: `Office in ${nearest.name}, ${nearest.miles} mi away`, quote: null, verified: true });
       }
+    } else if (allowed) {
+      reasons.push({ rule: 'office', outcome: 'info', note: 'Office distance not checked: set your home under Work style', quote: null, verified: true });
     }
   }
   // Where the role hires: the countries the posting's text names decide when it names any. When it names none, the job
@@ -191,8 +193,11 @@ export function screen(e: Extraction, p: ScreenRole, profile: Profile, verify: V
     reasons.push({ rule: 'org size', outcome: 'info', note, quote: e.org_size.quote, verified: verify(e.org_size.quote) });
   }
 
+  // The area is the model's summary; a verified quote can name an alternative the summary dropped ("platform,
+  // infrastructure, or developer productivity" summed up as "platform and infrastructure").
   const sb = e.specialist_background;
-  if (sb.area && sb.requirement !== 'not_stated' && profile.knownSpecialties.length > 0 && !profile.knownSpecialties.some((k) => wordMatch(sb.area!, k))) {
+  const knownSpecialty = (k: string) => wordMatch(sb.area!, k) || (sb.quote !== null && verify(sb.quote) && wordMatch(sb.quote, k));
+  if (sb.area && sb.requirement !== 'not_stated' && profile.knownSpecialties.length > 0 && !profile.knownSpecialties.some(knownSpecialty)) {
     add('specialty', sb.requirement === 'required' ? 'fail' : 'stretch', `${sb.requirement === 'required' ? 'Requires' : 'Prefers'} ${sb.area}`, sb.quote);
   }
 
